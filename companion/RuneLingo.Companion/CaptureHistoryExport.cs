@@ -18,7 +18,7 @@ internal static class CaptureHistoryExport
                 created = true;
                 await using var writer = new StreamWriter(file, new UTF8Encoding(false));
                 foreach (var message in messages)
-                    await writer.WriteLineAsync(message.ToString().AsMemory(), token);
+                    await writer.WriteLineAsync(WowMarkup.ToExportText(message.ToString()).AsMemory(), token);
             }
             token.ThrowIfCancellationRequested();
             File.Move(temporary, path, overwrite: true);

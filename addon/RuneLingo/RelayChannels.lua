@@ -43,6 +43,17 @@ local function isPlainNumber(value)
     return isReadable(value) and type(value) == "number"
 end
 
+function channels.MessageColor(event, index)
+    if not ChatTypeInfo then return end
+    if event == "CHAT_MSG_CHANNEL" or event == "CHAT_MSG_COMMUNITIES_CHANNEL" then
+        if isPlainNumber(index) and index > 0 and ChatTypeInfo["CHANNEL" .. index] then
+            return ChatTypeInfo["CHANNEL" .. index]
+        end
+        return ChatTypeInfo.CHANNEL
+    end
+    return ChatTypeInfo[event:sub(10)]
+end
+
 local function rememberNumbered(list, ...)
     for i = 1, select("#", ...), 3 do
         local index, name, disabled = select(i, ...)

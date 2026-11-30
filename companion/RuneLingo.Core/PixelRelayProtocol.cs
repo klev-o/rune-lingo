@@ -19,9 +19,12 @@ public static class PixelRelayProtocol
     public const int PayloadCapacity = FrameLength - HeaderLength - sizeof(uint);
     public const int MaxAuthorBytes = 240;
     public const int MaxTextBytes = 4096;
+    public const int MaxDraftBytes = 960;
+    public const int OverlayCoordinateScale = 10000;
     private const int MaxChannelBytes = 255;
     private const int MessageHeaderLength = 10;
-    private const int MaxFragments = (MessageHeaderLength + MaxAuthorBytes + MaxTextBytes + MaxChannelBytes + PayloadCapacity - 1) / PayloadCapacity;
+    private const int ColorBytes = 3;
+    private const int MaxFragments = (MessageHeaderLength + MaxAuthorBytes + MaxTextBytes + MaxChannelBytes + ColorBytes * 2 + 1 + PayloadCapacity - 1) / PayloadCapacity;
     private static readonly UTF8Encoding Utf8 = new(false, true);
 
     public static bool TryReadPixels(ReadOnlySpan<byte> bgra, int stride, Span<byte> frame)
@@ -77,9 +80,13 @@ public static class PixelRelayProtocol
         return true;
     }
 
-    public static RelayFrameState Decode(ReadOnlySpan<byte> frame, out RelayFragment fragment)
+    public static RelayFrameState Decode(ReadOnlySpan<byte> frame, out RelayFragment fragment) =>
+        Decode(frame, out fragment, out _);
+
+    internal static RelayFrameState Decode(ReadOnlySpan<byte> frame, out RelayFragment fragment, out RelayOverlayAnchor? overlay)
     {
         fragment = default;
+        overlay = null;
         if (frame.Length != FrameLength || !frame[..3].SequenceEqual("RLP"u8))
             return RelayFrameState.NoSignal;
         if (frame[3] != (byte)'2')
@@ -97,7 +104,27 @@ public static class PixelRelayProtocol
             return RelayFrameState.Corrupt;
         if (kind == 0 && sequence == 0 && index == 0 && count == 0 && length == 0)
             return RelayFrameState.Connected;
-        if (kind is not (1 or 2) || sequence == 0 || count == 0 || count > MaxFragments ||
+        if (kind == 3)
+        {
+            if (sequence != 0 || index != 0 || count != 1 || length is not (8 or 9 or 13 or 14))
+                return RelayFrameState.Corrupt;
+            var payload = frame[HeaderLength..(HeaderLength + length)];
+            if (length == 14 && payload[13] > 1)
+                return RelayFrameState.Corrupt;
+            var anchor = new RelayOverlayAnchor(BinaryPrimitives.ReadUInt16BigEndian(payload),
+                BinaryPrimitives.ReadUInt16BigEndian(payload[2..]), BinaryPrimitives.ReadUInt16BigEndian(payload[4..]),
+                BinaryPrimitives.ReadUInt16BigEndian(payload[6..]), length >= 9 ? payload[8] : 0,
+                length >= 13 ? new RelayOverlayScroll(session, BinaryPrimitives.ReadUInt16BigEndian(payload[9..]),
+                    BinaryPrimitives.ReadUInt16BigEndian(payload[11..])) : null,
+                FontBold: length == 14 && payload[13] == 1);
+            if (anchor != default && (!anchor.IsOpen || anchor.Right > OverlayCoordinateScale || anchor.Bottom > OverlayCoordinateScale))
+                return RelayFrameState.Corrupt;
+            if (length >= 9 && anchor.FontPixels is < 8 or > 128)
+                return RelayFrameState.Corrupt;
+            overlay = anchor;
+            return RelayFrameState.Connected;
+        }
+        if (kind is not (1 or 2 or 4 or 5 or 6) || sequence == 0 || count == 0 || count > MaxFragments ||
             index >= count || length == 0 || (index + 1 < count && length != PayloadCapacity))
             return RelayFrameState.Corrupt;
 
@@ -105,8 +132,48 @@ public static class PixelRelayProtocol
         return RelayFrameState.Connected;
     }
 
+    internal static RelayDraft? DecodeDraft(ReadOnlySpan<byte> payload)
+    {
+        const int header = sizeof(uint) + 2;
+        if (payload.Length <= header || payload.Length > header + MaxDraftBytes ||
+            payload[4] == 0 || payload[4] > TranslationLanguages.All.Count || payload[5] is not (1 or 2))
+            return null;
+        try
+        {
+            var text = Utf8.GetString(payload[header..]).Trim();
+            if (text.Length == 0 || text.Length > OllamaTranslator.MaxTextLength || text.StartsWith('/') ||
+                text.AsSpan().IndexOfAny('\r', '\n', '\0') >= 0)
+                return null;
+            return new RelayDraft(text, TranslationLanguages.All[payload[4] - 1].Name,
+                DateTimeOffset.FromUnixTimeSeconds(BinaryPrimitives.ReadUInt32BigEndian(payload)), payload[5] == 2);
+        }
+        catch (DecoderFallbackException)
+        {
+            return null;
+        }
+    }
+
     internal static ChatMessage? DecodeMessage(ReadOnlySpan<byte> message, byte kind)
     {
+        int? authorRgb = null;
+        int? messageRgb = null;
+        if (kind == 6)
+        {
+            if (message.Length < MessageHeaderLength + ColorBytes + 1 || message[^1] is not (0 or 1))
+                return null;
+            var hasAuthorColor = message[^1] == 1;
+            messageRgb = ReadRgb(message[^(ColorBytes + 1)..^1]);
+            message = message[..^(ColorBytes + 1)];
+            kind = hasAuthorColor ? (byte)5 : (byte)1;
+        }
+        if (kind == 5)
+        {
+            if (message.Length < MessageHeaderLength + ColorBytes)
+                return null;
+            authorRgb = ReadRgb(message[^ColorBytes..]);
+            message = message[..^ColorBytes];
+            kind = 1;
+        }
         if (message.Length < MessageHeaderLength)
             return null;
         var channelId = message[0];
@@ -147,15 +214,17 @@ public static class PixelRelayProtocol
             var textOffset = MessageHeaderLength + authorLength;
             var text = Utf8.GetString(message.Slice(textOffset, textLength));
             var label = namedChannel ? Utf8.GetString(message[(textOffset + textLength)..]) : channel!;
-            var time = DateTimeOffset.FromUnixTimeSeconds(BinaryPrimitives.ReadUInt32BigEndian(message[1..]))
-                .ToLocalTime().ToString("HH:mm:ss");
-            return new ChatMessage(label, author, text, time);
+            var emittedAt = DateTimeOffset.FromUnixTimeSeconds(BinaryPrimitives.ReadUInt32BigEndian(message[1..]));
+            return new ChatMessage(label, author, text, emittedAt.ToLocalTime().ToString("HH:mm:ss"))
+                { EmittedAt = emittedAt, AuthorRgb = authorRgb, MessageRgb = messageRgb };
         }
         catch (DecoderFallbackException)
         {
             return null;
         }
     }
+
+    private static int ReadRgb(ReadOnlySpan<byte> color) => (color[0] << 16) | (color[1] << 8) | color[2];
 
     private static uint Checksum(ReadOnlySpan<byte> bytes)
     {
@@ -175,3 +244,11 @@ public static class PixelRelayProtocol
 public enum RelayFrameState { NoSignal, UnsupportedVersion, Corrupt, Connected }
 
 public readonly record struct RelayFragment(uint Session, uint Sequence, byte Index, byte Count, byte Kind, byte[]? Payload);
+
+public readonly record struct RelayOverlayAnchor(int Left, int Top, int Right, int Bottom, int FontPixels = 0,
+    RelayOverlayScroll? Scroll = null, bool FontBold = false)
+{
+    public bool IsOpen => Right > Left && Bottom > Top;
+}
+public readonly record struct RelayOverlayScroll(uint Session, ushort Count, ushort Reset);
+public sealed record RelayDraft(string Text, string Language, DateTimeOffset RequestedAt, bool CopyOnly);

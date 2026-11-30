@@ -74,6 +74,18 @@ local close = CreateFrame("Button", nil, panel, "UIPanelCloseButton")
 close:SetPoint("TOPRIGHT", -3, -3)
 close:SetScript("OnClick", function() panel:Hide() end)
 
+local function toggleChat()
+    panel:Hide()
+    ns.RelaySettings.Hide()
+    ns.ChatWindow.Toggle(RuneLingoDB)
+end
+
+local chatButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+chatButton:SetSize(80, 22)
+chatButton:SetPoint("TOPRIGHT", -38, -12)
+chatButton:SetText(ru and "Чат" or "Chat")
+chatButton:SetScript("OnClick", toggleChat)
+
 local enabled = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
 enabled:SetPoint("TOPLEFT", 11, -42)
 local enabledLabel = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -344,10 +356,10 @@ events:SetScript("OnEvent", function(self, event, ...)
         return
     end
     local index = select(8, ...)
-    relay.Receive(event, author, message, select(11, ...), index)
+    local senderGuid = select(12, ...)
+    relay.Receive(event, author, message, select(11, ...), index, senderGuid)
     if RuneLingoDB.enabled ~= false and dictionaryEvents[event] then
         if event == "CHAT_MSG_SAY" and ns.IsPlainString(message) and ns.IsPlainString(author) then
-            local senderGuid = select(12, ...)
             local playerGuid = UnitGUID("player")
             if ns.IsPlainString(senderGuid) and ns.IsPlainString(playerGuid) and senderGuid == playerGuid then
                 lastOwnSay = message
@@ -360,6 +372,10 @@ end)
 
 SLASH_RUNELINGO1 = "/runelingo"
 SlashCmdList.RUNELINGO = function(input)
+    if input:match("^%s*chat%s*$") then
+        toggleChat()
+        return
+    end
     local action = input:match("^%s*relay%s+(%S+)%s*$")
     if action == "on" or action == "off" then
         changeRelay(action == "on")

@@ -35,12 +35,7 @@ local function packFrame(session, sequence, index, count, kind, payload)
     return body .. u32(checksum(body))
 end
 
-function relay.EncodeMessage(session, sequence, kind, channel, timestamp, author, text, label)
-    label = label or ""
-    if #author == 0 or #author > 240 or #text == 0 or #text > 4096 or #label > 255 then
-        return nil
-    end
-    local data = char(channel) .. u32(timestamp) .. u16(#author) .. u16(#text) .. char(#label) .. author .. text .. label
+local function fragmentMessage(session, sequence, kind, data)
     local count = math.ceil(#data / payloadBytes)
     local frames = {}
     for index = 0, count - 1 do
@@ -48,6 +43,15 @@ function relay.EncodeMessage(session, sequence, kind, channel, timestamp, author
         frames[index + 1] = packFrame(session, sequence, index, count, kind, data:sub(start + 1, start + payloadBytes))
     end
     return frames
+end
+
+function relay.EncodeMessage(session, sequence, kind, channel, timestamp, author, text, label, colors)
+    label = label or ""
+    if #author == 0 or #author > 240 or #text == 0 or #text > 4096 or #label > 255 then
+        return nil
+    end
+    local data = char(channel) .. u32(timestamp) .. u16(#author) .. u16(#text) .. char(#label) .. author .. text .. label
+    return fragmentMessage(session, sequence, kind, data .. (colors or ""))
 end
 
 function relay.EncodeLocator(x, y)
@@ -81,6 +85,8 @@ local sequence, sent, dropped = 0, 0, 0
 local active, frameIndex, pass
 local placing, dragging = false, false
 local layout = {}
+local overlayPayload, overlayPacket, overlayRepeats, overlayWait
+local showingMessage = false
 
 local function lockedDown()
     if C_ChatInfo and C_ChatInfo.InChatMessagingLockdown then
@@ -159,6 +165,7 @@ local function draw(grid, data)
 end
 
 local function hideSignal()
+    showingMessage = false
     strip.frame:Hide()
     locator.frame:Hide()
 end
@@ -213,6 +220,41 @@ function relay.SetCorner(right)
     settings.relayCorner = nil
 end
 
+local function nextOverlayFrame()
+    local left, top, right, bottom, font, scroll, reset, bold
+    if ns.ChatWindow then left, top, right, bottom, font, scroll, reset, bold = ns.ChatWindow.GetOverlayBounds() end
+    local payload = left and right > left and bottom > top and
+        (u16(left) .. u16(top) .. u16(right) .. u16(bottom) .. (font and char(font) or "")
+            .. (scroll and u16(scroll) .. u16(reset) .. (bold and char(1) or "") or "")) or nil
+    if payload ~= overlayPayload then
+        overlayPayload = payload
+        overlayPacket = packFrame(session, 0, 0, 1, 3, payload or string.rep("\0", 8))
+        overlayRepeats, overlayWait = 2, 20
+    elseif overlayRepeats == 0 and payload then
+        overlayWait = overlayWait - 1
+        if overlayWait <= 0 then overlayRepeats, overlayWait = 1, 20 end
+    end
+    if overlayRepeats > 0 then
+        overlayRepeats = overlayRepeats - 1
+        return overlayPacket
+    end
+end
+
+local function showSignal(packet, isMessage)
+    showingMessage = isMessage
+    draw(strip, packet)
+    draw(locator, layout.locator)
+    locator.frame:Show()
+    strip.frame:Show()
+end
+
+function relay.SendScroll()
+    -- Let a displayed message fragment complete its normal dwell time.
+    if not ticker or placing or showingMessage or lockedDown() or not configureLayout() then return end
+    local control = nextOverlayFrame()
+    if control then showSignal(control, false) end
+end
+
 local function tick()
     if lockedDown() then
         relay.CancelPlacement()
@@ -226,15 +268,17 @@ local function tick()
         hideSignal()
         return
     end
+    local control = nextOverlayFrame()
+    if control then
+        showSignal(control, false)
+        return
+    end
     if not active then
         active = table.remove(queue, 1)
         frameIndex, pass = 1, 1
     end
     if active then
-        draw(strip, active.frames[frameIndex])
-        draw(locator, layout.locator)
-        locator.frame:Show()
-        strip.frame:Show()
+        showSignal(active.frames[frameIndex], true)
         frameIndex = frameIndex + 1
         if frameIndex > #active.frames then
             if pass == 2 then
@@ -249,8 +293,7 @@ local function tick()
     end
 end
 
-local function enqueue(kind, channel, author, text, label)
-    local frames = relay.EncodeMessage(session, sequence + 1, kind, channel, time(), author, text, label)
+local function enqueueFrames(kind, frames)
     if not frames then
         dropped = dropped + 1
         return false
@@ -258,7 +301,7 @@ local function enqueue(kind, channel, author, text, label)
     if #queue == queueLimit then
         local discard
         for index, entry in ipairs(queue) do
-            if entry.kind == 1 then
+            if entry.kind == 1 or entry.kind == 5 or entry.kind == 6 then
                 discard = index
                 break
             end
@@ -269,12 +312,36 @@ local function enqueue(kind, channel, author, text, label)
     end
     sequence = sequence + 1
     local entry = { frames = frames, kind = kind }
-    if kind == 2 then
+    if kind == 2 or kind == 4 then
         table.insert(queue, 1, entry)
     else
         queue[#queue + 1] = entry
     end
     return true
+end
+
+local function enqueue(kind, channel, author, text, label, color)
+    return enqueueFrames(kind, relay.EncodeMessage(session, sequence + 1, kind, channel, time(), author, text, label, color))
+end
+
+function relay.SubmitDraft(language, text, copyOnly)
+    if not ticker or lockedDown() or not ns.IsPlainString(text) or
+        type(language) ~= "number" or language % 1 ~= 0 or language < 1 or language > 12 then
+        return "unavailable"
+    end
+    if text:find("[%z\r\n]") then return "invalid" end
+    text = text:match("^%s*(.-)%s*$")
+    if text == "" then return "empty" end
+    if text:sub(1, 1) == "/" then return "invalid" end
+    if #text > 960 then return "long" end
+    if not copyOnly then
+        -- A newer translation request supersedes queued commands for the old draft.
+        for index = #queue, 1, -1 do
+            if queue[index].kind == 4 then table.remove(queue, index) end
+        end
+    end
+    local data = u32(time()) .. char(language, copyOnly and 2 or 1) .. text
+    return enqueueFrames(4, fragmentMessage(session, sequence + 1, 4, data)) and "queued" or "unavailable"
 end
 
 local function createGrid(size)
@@ -320,13 +387,28 @@ function relay.Configure(database)
     end
     session = (time() + math.random(1, 0xFFFFFF)) % 0xFFFFFFFF + 1
     sequence, sent, dropped = 0, 0, 0
+    overlayPayload, overlayPacket, overlayRepeats, overlayWait = nil, nil, 0, 0
     heartbeat = packFrame(session, 0, 0, 0, 0, "")
     tick()
     ticker = C_Timer.NewTicker(0.14, tick)
     return true
 end
 
-function relay.Receive(event, author, message, lineId, channelIndex)
+local function rgb(color)
+    if not color or type(color.r) ~= "number" or type(color.g) ~= "number" or type(color.b) ~= "number" then return end
+    return char(floor(clamp(color.r, 1) * 255 + 0.5), floor(clamp(color.g, 1) * 255 + 0.5), floor(clamp(color.b, 1) * 255 + 0.5))
+end
+
+local function authorColor(guid)
+    if not GetPlayerInfoByGUID or not RAID_CLASS_COLORS or not ns.IsPlainString(guid) or not guid:match("^Player%-") then
+        return
+    end
+    local ok, _, class = pcall(GetPlayerInfoByGUID, guid)
+    if not ok or not ns.IsPlainString(class) then return end
+    return rgb(RAID_CLASS_COLORS[class])
+end
+
+function relay.Receive(event, author, message, lineId, channelIndex, guid)
     if not ticker or lockedDown() or not ns.IsPlainString(author) or not ns.IsPlainString(message) then
         return
     end
@@ -338,7 +420,13 @@ function relay.Receive(event, author, message, lineId, channelIndex)
         local checked, censored = pcall(C_ChatInfo.IsChatLineCensored, lineId)
         if not checked or censored then return end
     end
-    enqueue(1, channel, author, message, label)
+    local nick = authorColor(guid)
+    local ink = rgb(ns.RelayChannels.MessageColor(event, channelIndex))
+    if ink then
+        enqueue(6, channel, author, message, label, (nick or "") .. ink .. char(nick and 1 or 0))
+    else
+        enqueue(nick and 5 or 1, channel, author, message, label, nick)
+    end
 end
 
 function relay.Test()

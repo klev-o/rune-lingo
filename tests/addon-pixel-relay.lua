@@ -18,6 +18,11 @@ end
 local named = relay.EncodeMessage(0x11223344, 8, 1, 16, 1764450000, "Алёна-Test", "Всем привет", "Торговля")
 assert(hex(named[1]) == expected:read("*l"))
 assert(hex(relay.EncodeLocator(1772, 1016)) == expected:read("*l"))
+local openVector, closeVector = expected:read("*l"), expected:read("*l")
+local fontVector, draftVector, copyVector = expected:read("*l"), expected:read("*l"), expected:read("*l")
+local colorVector = expected:read("*l")
+local scrollingVector, channelColorVector, plainChannelColorVector = expected:read("*l"), expected:read("*l"), expected:read("*l")
+local boldVector = expected:read("*l")
 assert(expected:read("*l") == nil)
 expected:close()
 assert(relay.EncodeMessage(1, 1, 1, 1, 0, "Test", ("x"):rep(4097)) == nil)
@@ -29,6 +34,7 @@ local width, height = 1920, 1080
 UIParent = { GetSize = function() return 1536, 864 end, GetLeft = function() return 0 end, GetTop = function() return 864 end }
 GetPhysicalScreenSize = function() return width, height end
 time = function() return 1764450000 end
+math.random = function() return 11 end
 issecretvalue = function(value) return value == "secret" end
 C_ChatInfo = {
     InChatMessagingLockdown = function() return restricted end,
@@ -147,6 +153,90 @@ assert(not relay.Test())
 restricted = false
 callback()
 assert(not surface.visible and not locator.visible)
+
+local showChat = true
+ns.ChatWindow = { GetOverlayBounds = function()
+    if showChat then return 3500, 4200, 7200, 8500 end
+end }
+relay.Receive("CHAT_MSG_SAY", "Test", "Queued alongside overlay", 1)
+callback()
+assert(hex(displayed(surface)) == openVector, "Overlay geometry matches the Companion vector")
+callback()
+assert(hex(displayed(surface)) == openVector, "New geometry is repeated")
+callback()
+assert(displayed(surface):byte(16) == 1, "Geometry leaves the regular chat queued")
+callback()
+callback()
+assert(not surface.visible and not locator.visible, "Geometry leaves the idle strip hidden")
+for _ = 1, 17 do callback() end
+assert(surface.visible and hex(displayed(surface)) == openVector, "An open window periodically renews its geometry")
+showChat = false
+callback()
+assert(hex(displayed(surface)) == closeVector, "Closing the window sends an empty rectangle")
+callback()
+callback()
+assert(not surface.visible and not locator.visible)
 settings.relayEnabled = false
 assert(relay.Configure(settings) and not callback and not surface.visible)
+ns.ChatWindow.GetOverlayBounds = function() return 3500, 4200, 7200, 8500, 24 end
+settings.relayEnabled = true
+assert(relay.Configure(settings))
+assert(hex(displayed(surface)) == fontVector, "The layout carries its font size in physical pixels")
+callback()
+assert(relay.SubmitDraft(2, " /say hello", false) == "invalid")
+assert(relay.SubmitDraft(2, "secret", false) == "unavailable")
+assert(relay.SubmitDraft(2, "  Привет  ", false) == "queued")
+callback()
+assert(hex(displayed(surface)) == draftVector)
+callback()
+assert(relay.SubmitDraft(2, "Привет", true) == "queued")
+callback()
+assert(hex(displayed(surface)) == copyVector)
+callback()
+RAID_CLASS_COLORS = { PALADIN = { r = 245 / 255, g = 140 / 255, b = 186 / 255 } }
+local classQueries = 0
+GetPlayerInfoByGUID = function(guid)
+    classQueries = classQueries + 1
+    assert(guid == "Player-3")
+    return "Паладин", "PALADIN"
+end
+relay.Receive("CHAT_MSG_SAY", "Алёна-Test", "Свет!", 1, nil, "Player-3")
+callback()
+assert(hex(displayed(surface)) == colorVector and classQueries == 1, "The playable class uses the client's color")
+relay.Receive("CHAT_MSG_SAY", "Test", "No class info", 1, nil, "secret")
+callback()
+callback()
+assert(displayed(surface):byte(16) == 1 and classQueries == 1, "A protected GUID never reaches the class lookup")
+callback()
+ns.ChatWindow.GetOverlayBounds = function() return 3500, 4200, 7200, 8500, 24, 65535, 2 end
+callback()
+assert(hex(displayed(surface)) == scrollingVector, "Wheel state and latest marker travel with geometry")
+callback()
+ChatTypeInfo = { SAY = { r = 1, g = 1, b = 1 }, CHANNEL1 = { r = 1, g = 192 / 255, b = 192 / 255 },
+    CHANNEL = { r = 0.4, g = 0.4, b = 0.4 } }
+GetChannelList = function() return 1, "Торговля", false end
+settings.relayChannels["channel:Торговля"] = true
+relay.Receive("CHAT_MSG_CHANNEL", "Алёна-Test", "Свет!", 1, 1, "Player-3")
+callback()
+assert(hex(displayed(surface)) == channelColorVector, "Numbered channel color and class color are independent")
+callback()
+relay.Receive("CHAT_MSG_SAY", "Test", "Hello", 1)
+callback()
+assert(hex(displayed(surface)) == plainChannelColorVector, "Ordinary channel color is sent without a known class")
+ns.ChatWindow.GetOverlayBounds = function() return 3500, 4200, 7200, 8500, 24, 65535, 2, true end
+relay.SendScroll()
+assert(hex(displayed(surface)) == plainChannelColorVector, "A wheel update must not cut a displayed chat fragment short")
+callback()
+assert(hex(displayed(surface)) == boldVector, "Weight changes are sent even when size, geometry and scroll are unchanged")
+ns.ChatWindow.GetOverlayBounds = function() return 3500, 4200, 7200, 8500, 24, 65535, 2, false end
+relay.SendScroll()
+assert(hex(displayed(surface)) == scrollingVector, "The latest wheel state appears without waiting for the next tick")
+callback()
+assert(hex(displayed(surface)) == scrollingVector, "A fast wheel frame still has its normal repeated transmission")
+callback()
+callback()
+assert(not surface.visible and not locator.visible)
+ns.ChatWindow.GetOverlayBounds = function() return 3500, 4200, 7200, 8500, 24, 65535, 2, true end
+relay.SendScroll()
+assert(surface.visible and hex(displayed(surface)) == boldVector, "The idle strip transmits wheel state immediately")
 print("PASS Lua Pixel Relay vector, geometry, priority, secret handling and lockdown")

@@ -2,8 +2,13 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using RuneLingo.Core;
+
+if (args is ["--model-benchmark"])
+{
+    await ModelBenchmark.RunAsync();
+    return;
+}
 
 if (args is ["--ollama-smoke"])
 {
@@ -37,7 +42,10 @@ var tests = new (string Name, Func<Task> Run)[]
     ("Recognized log formats and channels", TestParserAsync),
     ("Tail startup, partial UTF-8, truncation and rotation", TestTailAsync),
     ("Pixel Relay RGB decoding, integrity and multilingual fragment assembly", TestPixelRelayAsync),
+    ("Translation queue preemption, bounded background work, cancellation and cache", TestTranslationQueueAsync),
     ("Ollama request and format preservation over simulated HTTP", TestTranslationAsync),
+    ("Automatic source language and preserving chat in the target language", TestLanguageSelectionAsync),
+    ("WoW named item colors and visible link labels", TestWowMarkupAsync),
     ("Ollama model listing, cloud exclusion and pull progress", TestModelsAsync),
     ("Ollama cancellation, missing model and remote model alias", TestErrorsAsync)
 };
@@ -136,7 +144,8 @@ static Task TestPixelRelayAsync()
     const int stride = PixelRelayProtocol.Width * 4;
     var vectors = File.ReadAllLines(Path.Combine(AppContext.BaseDirectory, "pixel-relay-v2.hex"))
         .Select(Convert.FromHexString).ToArray();
-    var data = vectors[..^2];
+    var data = vectors[..^12];
+    var metadata = vectors[^12..];
     var receiver = new PixelRelayReceiver();
     var corrupted = data[0].ToArray();
     corrupted[PixelRelayProtocol.HeaderLength] ^= 7;
@@ -162,17 +171,107 @@ static Task TestPixelRelayAsync()
     var expected = string.Concat(Enumerable.Repeat("Привет, Azeroth! こんにちは ☀ ", 8)) + "done";
     Require(complete is { Channel: "Say", Author: "Алёна-Test" } && complete.Text == expected,
         "Multilingual text and metadata survive out-of-order fragments");
-    Require(receiver.ReadFrame(vectors[^2], out var named) == RelayFrameState.Connected &&
-        named is { Channel: "Торговля", Text: "Всем привет" }, "Numbered channel label");
+    Require(receiver.ReadFrame(metadata[0], out var named) == RelayFrameState.Connected &&
+        named is { Channel: "Торговля", Text: "Всем привет", AuthorRgb: null }, "Numbered channel label and legacy color fallback");
     const int locatorStride = PixelRelayProtocol.LocatorWidth * 4;
-    var locator = vectors[^1];
+    var locator = metadata[1];
     var imageLocator = RenderPixelRelay(locator, PixelRelayProtocol.LocatorColumns, 1);
     Require(PixelRelayProtocol.TryReadLocator(imageLocator, locatorStride, out var x, out var y) &&
         x == 1772 && y == 1016, "Arbitrary physical strip coordinates");
     locator[^1] ^= 1;
     Require(!PixelRelayProtocol.TryReadLocator(RenderPixelRelay(locator, PixelRelayProtocol.LocatorColumns, 1),
         locatorStride, out _, out _), "Damaged locator rejected");
+    var overlayImage = RenderPixelRelay(metadata[2], PixelRelayProtocol.Columns, PixelRelayProtocol.Rows);
+    Require(PixelRelayProtocol.TryReadPixels(overlayImage, stride, reconstructed) &&
+        receiver.ReadFrame(reconstructed, out var overlayMessage, out var overlayBounds) == RelayFrameState.Connected &&
+        overlayMessage is null && overlayBounds == new RelayOverlayAnchor(3500, 4200, 7200, 8500),
+        "Opening the addon window supplies only normalized geometry");
+    Require(receiver.ReadFrame(metadata[3], out var closeMessage, out var closedOverlay) == RelayFrameState.Connected &&
+        closeMessage is null && closedOverlay is { IsOpen: false }, "Closing the addon window clears the overlay");
+    Require(receiver.ReadFrame(metadata[4], out _, out var fontOverlay) == RelayFrameState.Connected &&
+        fontOverlay is { IsOpen: true, FontPixels: 24 }, "Addon geometry carries an optional physical font size");
+    Require(receiver.ReadFrame(metadata[5], out var chat, out _, out var draft) == RelayFrameState.Connected &&
+        chat is null && draft is { Text: "Привет", Language: "English", CopyOnly: false }, "Draft translation is separate from incoming chat");
+    Require(receiver.ReadFrame(metadata[5], out _, out _, out var repeatedDraft) == RelayFrameState.Connected &&
+        repeatedDraft is null, "Draft retransmission is deduplicated");
+    Require(receiver.ReadFrame(metadata[6], out var copyChat, out _, out var copy) == RelayFrameState.Connected &&
+        copyChat is null && copy is { Text: "Привет", Language: "English", CopyOnly: true }, "Copy is an explicit independent request");
+    var coloredReceiver = new PixelRelayReceiver();
+    Require(coloredReceiver.ReadFrame(metadata[7], out var colored) == RelayFrameState.Connected &&
+        colored is { Channel: "Say", Author: "Алёна-Test", Text: "Свет!", AuthorRgb: 0xf58cba } &&
+        colored.ToString().EndsWith("[Say] Алёна-Test: Свет!", StringComparison.Ordinal),
+        "Class color arrives as separate metadata without altering the original text");
+    Require(receiver.ReadFrame(metadata[8], out _, out var scrolled) == RelayFrameState.Connected &&
+        scrolled is { FontPixels: 24, FontBold: false, Scroll: { Count: 65535, Reset: 2 } },
+        "Legacy scroll frames retain their font size and use regular weight");
+    Require(receiver.ReadFrame(metadata[9], out var trade) == RelayFrameState.Connected &&
+        trade is { Channel: "Торговля", AuthorRgb: 0xf58cba, MessageRgb: 0xffc0c0, Text: "Свет!" },
+        "The trade color, nickname color, and text are separately preserved");
+    Require(receiver.ReadFrame(metadata[10], out var say) == RelayFrameState.Connected &&
+        say is { Channel: "Say", AuthorRgb: null, MessageRgb: 0xffffff }, "A chat color can arrive with no class color");
+    Require(receiver.ReadFrame(metadata[11], out _, out var bold) == RelayFrameState.Connected &&
+        bold is { FontPixels: 24, FontBold: true, Scroll: { Count: 65535, Reset: 2 } },
+        "Bold weight arrives with the same font size and scroll state");
+    var clock = new RelayTestClock();
+    var idle = new PixelRelayReceiver(clock);
+    idle.ReadFrame(data[0], out var partial);
+    Require(partial is null, "Incomplete message is held");
+    clock.Seconds = 14;
+    idle.ExpireIncomplete();
+    Require(idle.IncompleteMessages == 0, "A recent fragment is retained during idle");
+    clock.Seconds = 15;
+    idle.ExpireIncomplete();
+    Require(idle.IncompleteMessages == 1, "Idle expiry is visible without another frame");
     return Task.CompletedTask;
+}
+
+static async Task TestTranslationQueueAsync()
+{
+    var calls = new System.Collections.Concurrent.ConcurrentQueue<string>();
+    var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    var attempts = 0;
+    var queue = new TranslationQueue(new TestTranslator(async (text, language, model, token) =>
+    {
+        calls.Enqueue(text);
+        if (text == "captured" && Interlocked.Increment(ref attempts) == 1)
+        {
+            started.TrySetResult();
+            await Task.Delay(Timeout.InfiniteTimeSpan, token);
+        }
+        return $"{model}/{language}/{text}";
+    }));
+    var background = queue.TranslateAsync("captured", "Russian", "model", false, default);
+    await started.Task.WaitAsync(TimeSpan.FromSeconds(3));
+    var foreground = queue.TranslateAsync("manual", "Russian", "model", true, default);
+    await Task.WhenAll(background, foreground).WaitAsync(TimeSpan.FromSeconds(3));
+    Require(calls.SequenceEqual(["captured", "manual", "captured"]), "Manual work interrupts automatic and goes first");
+    var cached = await queue.TranslateAsync("captured", "Russian", "model", true, default);
+    Require(cached == await background && calls.Count == 3, "Equivalent request reused");
+    await queue.TranslateAsync("captured", "German", "model", false, default);
+    await queue.TranslateAsync("captured", "Russian", "different model", false, default);
+    Require(calls.Count == 5, "Cache is keyed by language and model");
+
+    var holding = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    var bounded = new TranslationQueue(new TestTranslator(async (text, _, _, token) =>
+    {
+        if (text == "hold")
+        {
+            holding.SetResult();
+            await release.Task.WaitAsync(token);
+        }
+        return text;
+    }));
+    var active = bounded.TranslateAsync("hold", "Russian", "model", true, default);
+    await holding.Task.WaitAsync(TimeSpan.FromSeconds(3));
+    using var cancellation = new CancellationTokenSource();
+    var pending = Enumerable.Range(0, 33).Select(index =>
+        bounded.TranslateAsync(index.ToString(), "Russian", "model", false, cancellation.Token)).ToArray();
+    await ThrowsAsync<TranslationDiscardedException>(() => pending[0]);
+    cancellation.Cancel();
+    await ThrowsAsync<OperationCanceledException>(() => pending[^1]);
+    release.SetResult();
+    await active.WaitAsync(TimeSpan.FromSeconds(3));
 }
 
 static byte[] RenderPixelRelay(byte[] packet, int columns, int rows)
@@ -193,10 +292,39 @@ static byte[] RenderPixelRelay(byte[] packet, int columns, int rows)
     return image;
 }
 
+static Task TestWowMarkupAsync()
+{
+    const string link = "|cnIQ1:|Hitem:208800::::::::30:1488:::::::::|h[Бакстан: о разрушительной магии]|h|r";
+    const string label = "[Бакстан: о разрушительной магии]";
+    var raw = $"{link} куда эти книги";
+    Require(WowMarkup.ToDisplayText(raw) == $"{label} куда эти книги", "Named item color and hyperlink are removed for display");
+    var markup = new WowMarkup(raw);
+    Require(markup.Text == "RLTERM0END куда эти книги", "Entire named-color link is masked as one token");
+    Require(markup.Restore("Где взять RLTERM0END?") == $"Где взять {link}?", "The original link is restored byte for byte");
+    Require(WowMarkup.ToDisplayText("|| |cffa335ee|Hitem:42|h[|cnIQ1:Книга|r]|h|r {moon} https://example.com") ==
+        "| [Книга] {moon} https://example.com", "Escaped pipe, nested color, raid marker and URL");
+    const string bow = "|cnIQ3:|Hitem:22318:664:::::::55:1485::1::1:28:2180:::::|h[Длинный лук Мальдена]|h|r это?";
+    Require(WowMarkup.ToExportText(bow) ==
+        "[Длинный лук Мальдена] (https://www.wowhead.com/forever/ru/item=22318) это?", "Export uses the base item ID");
+    Require(WowMarkup.ToExportText("|Hquest:22318|h[Задание]|h |Hitem:0|h[Нулевой]|h |Hitem:x|h[Без ID]|h") ==
+        "[Задание] [Нулевой] [Без ID]", "Export falls back to readable labels for other or invalid links");
+    Require(WowMarkup.ToDisplayText(bow) == "[Длинный лук Мальдена] это?", "Capture remains compact");
+    var interactive = WowMarkup.Describe($"🙂 {bow} |Hspell:837:0|h[Ледяная стрела]|h |Hspell:1240965|h[Алхимия]|h " +
+        "|Htrade:Player-42:2259:0|h[Профессия игрока]|h |Hitem:20?wrong|h[Недопустимый ID]|h");
+    Require(interactive.Links.Select(entry => interactive.Text.Substring(entry.Start, entry.Length))
+        .SequenceEqual(["[Длинный лук Мальдена]", "[Ледяная стрела]", "[Алхимия]"]), "Supported links match exact names");
+    Require(interactive.Links.Select(entry => entry.Address.AbsolutePath)
+        .SequenceEqual(["/forever/ru/item=22318", "/forever/ru/spell=837", "/forever/ru/spell=1240965"]), "Item and spell routes");
+    Require(interactive.Text.Contains("[Профессия игрока] [Недопустимый ID]"), "Unmapped links remain readable");
+    return Task.CompletedTask;
+}
+
 static async Task TestTranslationAsync()
 {
     const string item = "|cffa335ee|Hitem:42|h[Spellbook]|h|r";
+    const string bow = "|cnIQ3:|Hitem:22318:664:::::::55:1485::1::1:28:2180:::::|h[Длинный лук Мальдена]|h|r";
     var dropMarker = false;
+    var requests = new List<string>();
     using var http = new HttpClient(new TestHttp(async (request, token) =>
     {
         if (request.RequestUri?.AbsolutePath == "/api/show")
@@ -207,19 +335,124 @@ static async Task TestTranslationAsync()
         Require(body.GetProperty("think").ValueKind == JsonValueKind.False, "Translation without thinking");
         var messages = body.GetProperty("messages");
         Require(messages[0].GetProperty("role").GetString() == "system", "Separate prompt from user text");
-        using var source = JsonDocument.Parse(messages[1].GetProperty("content").GetString()!);
+        var content = messages[1].GetProperty("content").GetString()!;
+        using var source = JsonDocument.Parse(content);
         Require(source.RootElement.GetProperty("targetLanguage").GetString() == "Russian", "Target language");
         var text = source.RootElement.GetProperty("text").GetString()!;
-        Require(!text.Contains("Spellbook"), "Item link masked");
-        var placeholders = Regex.Matches(text, @"RLTERM\d+END").Select(match => match.Value).ToArray();
-        var translated = "Куплю " + string.Concat(dropMarker ? placeholders.Skip(1) : placeholders);
-        return Response(new { done = true, message = new { content = JsonSerializer.Serialize(new { translation = translated }) } });
+        if (text.Contains("проверка"))
+            Require(content.Contains("проверка"), "The model receives Cyrillic directly inside the user JSON");
+        requests.Add(text);
+        var translated = text switch
+        {
+            "WTB RLTERM0END, проверка" when dropMarker => "Куплю, проверка",
+            "WTB RLTERM0END, проверка" => "Куплю RLTERM0END, проверка",
+            "WTB" => "Куплю",
+            ", проверка" => ", проверка",
+            "this?" => "это?",
+            _ => throw new InvalidOperationException($"Unexpected model input: {text}")
+        };
+        return Response(new { done = true, message = new { content = JsonSerializer.Serialize(new { alreadyInTargetLanguage = false, translation = translated }) } });
     }));
     var ollama = new OllamaTranslator(http);
-    var result = await ollama.TranslateAsync($"WTB {item}", "Russian", "qwen3:4b-instruct", default);
-    Require(result == $"Куплю {item}", "Exact markup restored");
+    var result = await ollama.TranslateAsync($"WTB {item}, проверка", "Russian", "qwen3:4b-instruct", default);
+    Require(result == $"Куплю {item}, проверка", "Exact markup restored");
+    Require(requests.SequenceEqual(["WTB RLTERM0END, проверка"]), "Translate around the item in context");
+
+    requests.Clear();
     dropMarker = true;
-    await ThrowsAsync<InvalidDataException>(() => ollama.TranslateAsync($"WTB {item}", "Russian", "qwen3:4b-instruct", default));
+    result = await ollama.TranslateAsync($"WTB {item}, проверка", "Russian", "qwen3:4b-instruct", default);
+    Require(result == $"Куплю {item}, проверка", "Fallback preserves the exact game link and spacing");
+    Require(requests.SequenceEqual(["WTB RLTERM0END, проверка", "WTB", ", проверка"]), "Retry only ordinary text");
+
+    requests.Clear();
+    result = await ollama.TranslateAsync($"{bow} this?", "Russian", "qwen3:4b-instruct", default);
+    Require(result == $"{bow} это?", "Translate the short phrase and keep the localized item link");
+    Require(requests.SequenceEqual(["this?"]), "Send only the words after the link");
+
+    requests.Clear();
+    result = await ollama.TranslateAsync($"{bow}?", "Russian", "qwen3:4b-instruct", default);
+    Require(result == $"{bow}?" && requests.Count == 0, "Link and punctuation need no model generation");
+}
+
+static async Task TestLanguageSelectionAsync()
+{
+    var requests = 0;
+    using var http = new HttpClient(new TestHttp(async (request, token) =>
+    {
+        requests++;
+        if (request.RequestUri?.AbsolutePath == "/api/show")
+            return Response(new { capabilities = new[] { "completion" } });
+        var body = await request.Content!.ReadFromJsonAsync<JsonElement>(cancellationToken: token);
+        using var data = JsonDocument.Parse(body.GetProperty("messages")[1].GetProperty("content").GetString()!);
+        var source = data.RootElement.GetProperty("text").GetString();
+        var target = data.RootElement.GetProperty("targetLanguage").GetString();
+        var sourceHint = data.RootElement.GetProperty("sourceLanguageHint").GetString();
+        var translation = (source, target) switch
+        {
+            ("bonjour tank", "French") => null,
+            ("On cherche un soigneur pour le donjon.", "Russian") => "Ищем хила в подземелье.",
+            ("Hallo zusammen, wer braucht einen Heiler?", "Russian") => "Всем привет, кому нужен хил?",
+            ("v sredu reset", "Russian") => "в среду сброс",
+            ("привет", "Ukrainian") when sourceHint == "ru" => "привіт",
+            ("Привет!", "Ukrainian") when sourceHint == "ru" => "Привіт!",
+            ("спасибо", "Ukrainian") when sourceHint == "ru" => "дякую",
+            ("привіт", "Russian") when sourceHint == "uk" => "привет",
+            ("Hello", "Ukrainian") when sourceHint == "en" => "Привіт",
+            ("this?", "Russian") => "это?",
+            ("Bad reply", "Russian") => "{}",
+            _ => throw new InvalidOperationException($"Unexpected model input: {source} ({target})")
+        };
+        var content = source == "Bad reply" ? "{}" : JsonSerializer.Serialize(new
+        {
+            alreadyInTargetLanguage = translation is null, translation = translation ?? ""
+        });
+        return Response(new { done = true, message = new { content } });
+    }));
+    var ollama = new OllamaTranslator(http);
+    const string bow = "|cnIQ3:|Hitem:22318|h[Длинный лук Мальдена]|h|r";
+    foreach (var (text, target) in new[]
+    {
+        ("  спасибо! ", "Russian"),
+        ("чисто идешь этот страт с рандомами где танк вайбит XDDDD", "Russian"),
+        ($"где взять {bow}?", "Russian"),
+        (bow, "English"),
+        ("Привет!", "Russian"),
+        ("Привіт!", "Ukrainian"),
+        ("давай", "Ukrainian"),
+        ("Merci beaucoup !", "French"),
+        ("Vielen Dank!", "German")
+    })
+        Require(await ollama.TranslateAsync(text, target, "test", default) == text, "Preserve original for a known target-language message");
+    Require(requests == 0, "Known target-language and link-only chat never reaches Ollama");
+
+    foreach (var (text, target, expected) in new[]
+    {
+        ("bonjour tank", "French", "bonjour tank"),
+        ("On cherche un soigneur pour le donjon.", "Russian", "Ищем хила в подземелье."),
+        ("Hallo zusammen, wer braucht einen Heiler?", "Russian", "Всем привет, кому нужен хил?"),
+        ("v sredu reset", "Russian", "в среду сброс"),
+        ("привет", "Ukrainian", "привіт"),
+        ("Привет!", "Ukrainian", "Привіт!"),
+        ("спасибо", "Ukrainian", "дякую"),
+        ("привіт", "Russian", "привет"),
+        ("Hello", "Ukrainian", "Привіт"),
+        ($"{bow} this?", "Russian", $"{bow} это?")
+    })
+        Require(await ollama.TranslateAsync(text, target, "test", default) == expected, "Use the target language without a separate detection request");
+    Require(requests == 20, "One generation per ambiguous or foreign message");
+    if (OperatingSystem.IsWindows())
+    {
+        foreach (var (text, target) in new[]
+        {
+            ("Ank Rid по средам после дт", "Russian"),
+            ("On cherche un soigneur pour le donjon.", "French"),
+            ("Hallo zusammen, wer braucht einen Heiler?", "German")
+        })
+            Require(ChatLanguage.CanSkipTranslation(text, target), "Windows detects longer chat already in the target language");
+    }
+    await ThrowsAsync<JsonException>(() => ollama.TranslateAsync("Bad reply", "Russian", "test", default));
+    Require(!ChatLanguage.CanSkipTranslation("где знайти цей предмет?", "Russian"), "Ukrainian text can still be sent to the model");
+    Require(!ChatLanguage.CanSkipTranslation("спасибо, can you heal?", "Russian"), "Mixed chat can still be sent to the model");
 }
 
 static async Task TestModelsAsync()
@@ -301,4 +534,17 @@ sealed class InlineProgress<T> : IProgress<T>
 {
     public List<T> Items { get; } = [];
     public void Report(T value) => Items.Add(value);
+}
+
+sealed class TestTranslator(Func<string, string, string, CancellationToken, Task<string>> translate) : ITranslator
+{
+    public Task<string> TranslateAsync(string text, string language, string model, CancellationToken cancellationToken) =>
+        translate(text, language, model, cancellationToken);
+}
+
+sealed class RelayTestClock : TimeProvider
+{
+    public long Seconds { get; set; }
+    public override long TimestampFrequency => 1;
+    public override long GetTimestamp() => Seconds;
 }

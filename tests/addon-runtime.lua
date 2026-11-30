@@ -22,6 +22,13 @@ function ui:HookScript(event, callback) self.scripts[event] = callback end
 function ui:SetPoint(point, relative, relativePoint, x, y)
     self.anchor = { point, relative, relativePoint, x, y }
 end
+function ui:SetSize(width, height) self.width, self.height = width, height end
+function ui:SetBackdropColor(_, _, _, alpha) self.backdropAlpha = alpha end
+function ui:GetLeft() return rawget(self, "left") or self.anchor[4] end
+function ui:GetTop() return rawget(self, "top") or UIParent.top + self.anchor[5] end
+function ui:StartMoving() self.moving = true end
+function ui:StartSizing(point) self.moving = point end
+function ui:StopMovingOrSizing() self.moving = false end
 function ui:GetEffectiveScale() return rawget(self, "scale") or 1 end
 function ui:GetWidth() return self.width end
 function ui:GetHeight() return self.height end
@@ -37,7 +44,10 @@ function ui:GetChecked() return self.checked end
 function ui:Enable() self.enabled = true end
 function ui:Disable() self.enabled = false end
 function ui:SetFocus() self.focused = true end
+function ui:ClearFocus() self.focused = false end
 function ui:HighlightText() self.highlighted = true end
+function ui:LockHighlight() self.highlightLocked = true end
+function ui:UnlockHighlight() self.highlightLocked = false end
 function ui:CreateFontString()
     local label = fakeWidget()
     self.labels[#self.labels + 1] = label
@@ -60,6 +70,7 @@ end
 
 SlashCmdList = {}
 UIParent, Minimap, GameTooltip = fakeWidget(), nil, fakeWidget()
+UIParent.width, UIParent.height, UIParent.left, UIParent.top = 1200, 900, 0, 900
 GetLocale = function() return "ruRU" end
 issecretvalue = function(value) return value == "secret" end
 UnitGUID = function(unit)
@@ -71,6 +82,7 @@ assert(loadfile("addon/RuneLingo/Dictionary.lua"))("RuneLingo", ns)
 assert(loadfile("addon/RuneLingo/RelayChannels.lua"))("RuneLingo", ns)
 assert(loadfile("addon/RuneLingo/PixelRelay.lua"))("RuneLingo", ns)
 assert(loadfile("addon/RuneLingo/RelaySettings.lua"))("RuneLingo", ns)
+assert(loadfile("addon/RuneLingo/ChatWindow.lua"))("RuneLingo", ns)
 assert(loadfile("addon/RuneLingo/RuneLingo.lua"))("RuneLingo", ns)
 local panel, events = all[1], all[#all]
 events.scripts.OnEvent(events, "ADDON_LOADED", "RuneLingo")
@@ -173,4 +185,100 @@ assert(RuneLingoDB.relayChannels["channel:Торговля"] and RuneLingoDB.rel
 assert(RuneLingoDB.relayWhisperTarget == "SoloPlayer-Home")
 back.scripts.OnClick(back)
 assert(panel:IsShown() and not settingsPanel:IsShown(), "Back restores the main panel")
-print("PASS Lua addon initialization, minimap mark, settings, and authorized chat samples")
+
+local chatButton
+for _, widget in ipairs(all) do
+    if widget.parent == panel and widget.text == "Чат" then chatButton = widget end
+end
+assert(chatButton)
+local firstChat = #all + 1
+chatButton.scripts.OnClick(chatButton)
+local chatFrame, messageArea, titleBar, closeChat = all[firstChat], all[firstChat + 1], all[firstChat + 2], all[firstChat + 3]
+assert(chatFrame:IsShown() and not panel:IsShown())
+local left, top, right, bottom = ns.ChatWindow.GetOverlayBounds()
+assert(left > 0 and top > 0 and right > left and bottom > top)
+titleBar.scripts.OnDragStart(titleBar)
+assert(chatFrame.moving and ns.ChatWindow.GetOverlayBounds() == nil)
+chatFrame.left, chatFrame.top = 400, 600
+titleBar.scripts.OnDragStop(titleBar)
+assert(not chatFrame.moving and RuneLingoDB.chatWindow.x == 400 / 1200)
+assert(select(1, ns.ChatWindow.GetOverlayBounds()) == math.floor(403 / 1200 * 10000 + 0.5))
+closeChat.scripts.OnClick(closeChat)
+assert(not chatFrame:IsShown() and ns.ChatWindow.GetOverlayBounds() == nil)
+SlashCmdList.RUNELINGO("chat")
+assert(chatFrame:IsShown() and chatFrame.anchor[4] == 400, "The chat returns to its saved position")
+local grip, larger, smaller, fontSizeReset, weight, outgoing, translate, copy, language, german, background, slider, latest
+for index = firstChat, #all do
+    local widget = all[index]
+    if widget.parent == chatFrame and widget.scripts.OnMouseUp then grip = widget end
+    if widget.parent == chatFrame and widget.text == "A+" then larger = widget end
+    if widget.parent == chatFrame and widget.text == "A-" then smaller = widget end
+    if widget.parent == chatFrame and widget.text == "18" then fontSizeReset = widget end
+    if widget.parent == chatFrame and widget.text == "B" then weight = widget end
+    if widget.parent == chatFrame and widget.text == "Фон 88%" then background = widget end
+    if widget.kind == "Slider" then slider = widget end
+    if widget.parent == chatFrame and widget.text == "К новым" then latest = widget end
+    if widget.parent == chatFrame and widget.kind == "EditBox" then outgoing = widget end
+    if widget.parent == chatFrame and widget.text == "Перевести" then translate = widget end
+    if widget.parent == chatFrame and widget.text == "Копировать" then copy = widget end
+    if widget.parent == chatFrame and widget.text == "English" then language = widget end
+    if widget.text == "Deutsch" then german = widget end
+end
+grip.scripts.OnMouseDown(grip, "LeftButton")
+assert(chatFrame.moving == "BOTTOMRIGHT" and ns.ChatWindow.GetOverlayBounds() == nil)
+chatFrame:SetSize(515, 200)
+grip.scripts.OnMouseUp(grip)
+assert(not chatFrame.moving and RuneLingoDB.chatWindow.width == 515 / 1200)
+larger.scripts.OnClick(larger)
+assert(RuneLingoDB.chatFontSize == 19 and select(5, ns.ChatWindow.GetOverlayBounds()) == 19)
+smaller.scripts.OnClick(smaller)
+assert(RuneLingoDB.chatFontSize == 18, "The visible ASCII minus decreases the font")
+assert(weight.highlightLocked == false and select(8, ns.ChatWindow.GetOverlayBounds()) == false)
+weight.scripts.OnClick(weight)
+assert(RuneLingoDB.chatFontBold == true and weight.highlightLocked and select(8, ns.ChatWindow.GetOverlayBounds()) == true)
+closeChat.scripts.OnClick(closeChat)
+SlashCmdList.RUNELINGO("chat")
+assert(weight.highlightLocked and select(8, ns.ChatWindow.GetOverlayBounds()) == true, "Reopening the chat restores saved weight")
+weight.scripts.OnClick(weight)
+assert(RuneLingoDB.chatFontBold == false and not weight.highlightLocked and select(8, ns.ChatWindow.GetOverlayBounds()) == false)
+assert(select(5, ns.ChatWindow.GetOverlayBounds()) == 18, "Weight is independent of font size")
+local standardSize = 20
+DEFAULT_CHAT_FRAME = {
+    GetFont = function() return "Fonts/ARIALN.TTF", standardSize, "" end,
+    GetEffectiveScale = function() return 0.8 end,
+}
+fontSizeReset.scripts.OnClick(fontSizeReset)
+assert(RuneLingoDB.chatFontSize == nil and fontSizeReset.text == "16")
+assert(select(5, ns.ChatWindow.GetOverlayBounds()) == 16, "Automatic sizing follows the standard chat's scale")
+standardSize = 25
+assert(select(5, ns.ChatWindow.GetOverlayBounds()) == 20 and fontSizeReset.text == "20")
+local normalTop = select(2, ns.ChatWindow.GetOverlayBounds())
+background.scripts.OnClick(background)
+assert(slider.parent:IsShown() and select(2, ns.ChatWindow.GetOverlayBounds()) > normalTop)
+slider.scripts.OnValueChanged(slider, 0)
+assert(chatFrame.backdropAlpha == 0 and background.text == "Фон 0%")
+slider.scripts.OnValueChanged(slider, 75)
+background.scripts.OnClick(background)
+assert(RuneLingoDB.chatBackgroundOpacity == 75 and chatFrame.backdropAlpha == 0.75 and not slider.parent:IsShown())
+assert(select(2, ns.ChatWindow.GetOverlayBounds()) == normalTop)
+messageArea.scripts.OnMouseWheel(messageArea, 1)
+assert(select(6, ns.ChatWindow.GetOverlayBounds()) == 1)
+messageArea.scripts.OnMouseWheel(messageArea, -1)
+messageArea.scripts.OnMouseWheel(messageArea, -1)
+assert(select(6, ns.ChatWindow.GetOverlayBounds()) == 65535)
+latest.scripts.OnClick(latest)
+assert(select(6, ns.ChatWindow.GetOverlayBounds()) == 0 and select(7, ns.ChatWindow.GetOverlayBounds()) == 1)
+local submitted = {}
+ns.PixelRelay.SubmitDraft = function(index, text, copyOnly)
+    submitted[#submitted + 1] = { index, text, copyOnly }
+    return "queued"
+end
+language.scripts.OnClick(language)
+assert(ns.ChatWindow.GetOverlayBounds() == nil, "Language choices can cover the body without the Windows overlay")
+german.scripts.OnClick(german)
+outgoing:SetText("Привет")
+translate.scripts.OnClick(translate)
+copy.scripts.OnClick(copy)
+assert(#submitted == 2 and submitted[1][1] == 3 and submitted[1][2] == "Привет" and not submitted[1][3])
+assert(submitted[2][3] and outgoing:GetText() == "Привет", "Copy is a separate action and preserves the draft")
+print("PASS Lua addon initialization, settings, chat window placement, and authorized chat samples")

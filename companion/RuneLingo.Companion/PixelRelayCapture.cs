@@ -1,61 +1,104 @@
-using System.ComponentModel;
-using System.Diagnostics;
 using System.Drawing.Imaging;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using RuneLingo.Core;
 
 namespace RuneLingo.Companion;
 
-internal sealed class PixelRelayCapture : IChatCapture
+internal sealed class PixelRelayCapture(GameWindow gameWindow) : IChatCapture
 {
     private static readonly Size StripSize = new(PixelRelayProtocol.Width, PixelRelayProtocol.Height);
     private static readonly Size LocatorSize = new(PixelRelayProtocol.LocatorWidth, PixelRelayProtocol.LocatorHeight);
+    private static readonly TimeSpan OverlayLifetime = TimeSpan.FromSeconds(8);
     private readonly PixelRelayReceiver receiver = new();
     private readonly byte[] pixels = new byte[PixelRelayProtocol.Width * PixelRelayProtocol.Height * 4];
     private readonly byte[] locatorPixels = new byte[PixelRelayProtocol.LocatorWidth * PixelRelayProtocol.LocatorHeight * 4];
-    private nint lastWindow;
-    private uint lastProcess;
-    private bool isGame;
+    private RelayOverlayAnchor? overlayAnchor;
+    private nint overlayWindow;
+    private long overlayUpdatedAt;
+    private long? overlayPausedAt;
+    private (RelayDraft Draft, nint Window)? pendingDraft;
+    private (nint Window, Rectangle Area) signalWindow;
 
     public PixelCaptureState State { get; private set; }
     public int Received { get; private set; }
     public int Rejected => receiver.RejectedFrames;
     public int Incomplete => receiver.IncompleteMessages;
+    public TimeSpan? TimestampAge { get; private set; }
+    public bool HasOverlayControl => overlayAnchor is not null;
+    public int OverlayFontPixels => overlayAnchor?.FontPixels ?? 0;
+    public bool OverlayFontBold => overlayAnchor?.FontBold ?? false;
+    public RelayOverlayScroll? OverlayScroll => overlayAnchor?.Scroll;
+    public RelaySignalRegions SignalRegions { get; private set; }
+    public Func<RelaySignalRegions, bool>? SignalRegionsChanged { private get; init; }
+
+    public (RelayDraft Draft, nint Window)? TakeDraft()
+    {
+        var draft = pendingDraft;
+        pendingDraft = null;
+        return draft;
+    }
+
+    public Rectangle? GetOverlayBounds(nint window, Rectangle area)
+    {
+        if (window != overlayWindow || overlayAnchor is not { IsOpen: true } anchor ||
+            Stopwatch.GetElapsedTime(overlayUpdatedAt, overlayPausedAt ?? Stopwatch.GetTimestamp()) >= OverlayLifetime)
+            return null;
+        const double scale = PixelRelayProtocol.OverlayCoordinateScale;
+        return Rectangle.FromLTRB(area.Left + (int)Math.Round(area.Width * anchor.Left / scale),
+            area.Top + (int)Math.Round(area.Height * anchor.Top / scale),
+            area.Left + (int)Math.Round(area.Width * anchor.Right / scale),
+            area.Top + (int)Math.Round(area.Height * anchor.Bottom / scale));
+    }
 
     public Task<IReadOnlyList<ChatMessage>> ReadAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        receiver.ExpireIncomplete();
         return Task.FromResult<IReadOnlyList<ChatMessage>>(Read());
     }
 
     private IReadOnlyList<ChatMessage> Read()
     {
-        var window = GetForegroundWindow();
-        if (!IsGameWindow(window))
+        var foreground = gameWindow.TryGetForeground(out var window, out var area);
+        UpdateOverlayCaptureClock(foreground ? window : 0, Stopwatch.GetTimestamp());
+        if (!foreground)
         {
-            State = PixelCaptureState.WaitingForGame;
+            UpdateSignalRegions(default);
+            State = window == 0 ? PixelCaptureState.WaitingForGame : PixelCaptureState.Unavailable;
             return [];
         }
-        if (!TryGetClientArea(window, out var area))
+        if (area.Width < StripSize.Width || area.Height < StripSize.Height + LocatorSize.Height * 2)
         {
+            UpdateSignalRegions(default);
             State = PixelCaptureState.Unavailable;
             return [];
         }
 
         try
         {
-            if (!TryLocate(window, area, out var region))
+            var previousStrip = signalWindow == (window, area) ? SignalRegions.Strip : Rectangle.Empty;
+            signalWindow = (window, area);
+            var signals = new RelaySignalRegions(new Rectangle(area.Location, LocatorSize),
+                new Rectangle(area.Right - LocatorSize.Width, area.Bottom - LocatorSize.Height,
+                    LocatorSize.Width, LocatorSize.Height), previousStrip);
+            UpdateSignalRegions(signals);
+            if (!TryReadLocator(window, signals.UpperLocator, area, out var region) &&
+                !TryReadLocator(window, signals.LowerLocator, area, out region))
             {
+                UpdateSignalRegions(signals with { Strip = Rectangle.Empty });
                 State = PixelCaptureState.NoStrip;
                 return [];
             }
+            UpdateSignalRegions(signals with { Strip = region });
             if (!Capture(window, region, pixels))
             {
                 State = PixelCaptureState.Unavailable;
                 return [];
             }
-            if (GetForegroundWindow() != window)
+            if (!GameWindow.IsForeground(window))
             {
+                UpdateSignalRegions(default);
                 State = PixelCaptureState.WaitingForGame;
                 return [];
             }
@@ -72,7 +115,16 @@ internal sealed class PixelRelayCapture : IChatCapture
             State = PixelCaptureState.NoStrip;
             return [];
         }
-        var decoded = receiver.ReadFrame(frame, out var message);
+        var decoded = receiver.ReadFrame(frame, out var message, out var overlay, out var draft);
+        if (draft is not null)
+            pendingDraft = (draft, window);
+        if (overlay is { } anchor)
+        {
+            overlayAnchor = anchor;
+            overlayWindow = window;
+            overlayUpdatedAt = Stopwatch.GetTimestamp();
+            overlayPausedAt = null;
+        }
         State = decoded switch
         {
             RelayFrameState.Connected => PixelCaptureState.Connected,
@@ -83,17 +135,36 @@ internal sealed class PixelRelayCapture : IChatCapture
         if (message is null)
             return [];
         Received++;
+        var now = DateTimeOffset.UtcNow;
+        TimestampAge = message.EmittedAt is { } sent && sent <= now
+            ? now - sent
+            : null;
         return [message];
     }
 
-    private bool TryLocate(nint window, Rectangle area, out Rectangle region)
+    private void UpdateOverlayCaptureClock(nint capturingWindow, long now)
     {
-        var upper = new Rectangle(area.Location, LocatorSize);
-        var lower = new Rectangle(area.Right - LocatorSize.Width, area.Bottom - LocatorSize.Height,
-            LocatorSize.Width, LocatorSize.Height);
-        if (TryReadLocator(window, upper, area, out region))
-            return true;
-        return TryReadLocator(window, lower, area, out region);
+        if (overlayAnchor is null)
+            return;
+        if (capturingWindow != overlayWindow)
+        {
+            overlayPausedAt ??= now;
+            return;
+        }
+        if (overlayPausedAt is not { } paused)
+            return;
+        overlayUpdatedAt += now - paused;
+        overlayPausedAt = null;
+    }
+
+    private void UpdateSignalRegions(RelaySignalRegions signals)
+    {
+        if (SignalRegions == signals)
+            return;
+        SignalRegions = signals;
+        // A new hole over the signal must reach the compositor before CopyFromScreen.
+        if (SignalRegionsChanged?.Invoke(signals) == true && signals != default)
+            DwmFlush();
     }
 
     private bool TryReadLocator(nint window, Rectangle locator, Rectangle area, out Rectangle region)
@@ -109,7 +180,7 @@ internal sealed class PixelRelayCapture : IChatCapture
 
     private static bool Capture(nint window, Rectangle region, byte[] target)
     {
-        if (GetForegroundWindow() != window || !Screen.FromRectangle(region).Bounds.Contains(region))
+        if (!GameWindow.IsForeground(window) || !Screen.FromRectangle(region).Bounds.Contains(region))
             return false;
 
         using var bitmap = new Bitmap(region.Width, region.Height, PixelFormat.Format32bppRgb);
@@ -130,57 +201,9 @@ internal sealed class PixelRelayCapture : IChatCapture
         }
     }
 
-    private bool IsGameWindow(nint window)
-    {
-        if (window == 0 || GetWindowThreadProcessId(window, out var processId) == 0)
-            return false;
-        if (window == lastWindow && processId == lastProcess)
-            return isGame;
-
-        lastWindow = window;
-        lastProcess = processId;
-        try
-        {
-            using var process = Process.GetProcessById((int)processId);
-            isGame = process.ProcessName.ToLowerInvariant() is "wow" or "wowb" or "wowforever";
-        }
-        catch (Exception error) when (error is ArgumentException or InvalidOperationException or Win32Exception)
-        {
-            isGame = false;
-        }
-        return isGame;
-    }
-
-    private static bool TryGetClientArea(nint window, out Rectangle area)
-    {
-        area = Rectangle.Empty;
-        var origin = new NativePoint();
-        if (!GetClientRect(window, out var bounds) || !ClientToScreen(window, ref origin) ||
-            bounds.Right < StripSize.Width || bounds.Bottom < StripSize.Height + LocatorSize.Height * 2)
-            return false;
-        area = new Rectangle(origin.X, origin.Y, bounds.Right, bounds.Bottom);
-        return true;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct NativeRect { public int Left, Top, Right, Bottom; }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct NativePoint { public int X, Y; }
-
-    [DllImport("user32.dll", ExactSpelling = true)]
-    private static extern nint GetForegroundWindow();
-
-    [DllImport("user32.dll", ExactSpelling = true)]
-    private static extern uint GetWindowThreadProcessId(nint window, out uint processId);
-
-    [DllImport("user32.dll", ExactSpelling = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetClientRect(nint window, out NativeRect bounds);
-
-    [DllImport("user32.dll", ExactSpelling = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool ClientToScreen(nint window, ref NativePoint point);
+    [DllImport("dwmapi.dll", ExactSpelling = true)]
+    private static extern int DwmFlush();
 }
 
+internal readonly record struct RelaySignalRegions(Rectangle UpperLocator, Rectangle LowerLocator, Rectangle Strip);
 internal enum PixelCaptureState { WaitingForGame, Unavailable, NoStrip, Corrupt, VersionMismatch, Connected }

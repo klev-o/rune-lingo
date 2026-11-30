@@ -1,10 +1,11 @@
 namespace RuneLingo.Core;
 
-public sealed class PixelRelayReceiver
+public sealed class PixelRelayReceiver(TimeProvider? timeProvider = null)
 {
     private const int PendingLimit = 32;
     private const int SeenLimit = 256;
-    private const int ExpirationMs = 15000;
+    private static readonly TimeSpan Expiration = TimeSpan.FromSeconds(15);
+    private readonly TimeProvider clock = timeProvider ?? TimeProvider.System;
     private readonly Dictionary<(uint Session, uint Sequence), PendingMessage> pending = [];
     private readonly HashSet<(uint Session, uint Sequence)> seen = [];
     private readonly Queue<(uint Session, uint Sequence)> seenOrder = [];
@@ -12,17 +13,29 @@ public sealed class PixelRelayReceiver
     public int RejectedFrames { get; private set; }
     public int IncompleteMessages { get; private set; }
 
-    public RelayFrameState ReadFrame(ReadOnlySpan<byte> frame, out ChatMessage? message)
+    public void ExpireIncomplete()
     {
-        var time = Environment.TickCount64;
-        foreach (var entry in pending.Where(entry => time - entry.Value.StartTime >= ExpirationMs).ToArray())
+        if (pending.Count == 0)
+            return;
+        var time = clock.GetTimestamp();
+        foreach (var entry in pending.Where(entry => clock.GetElapsedTime(entry.Value.StartTime, time) >= Expiration).ToArray())
         {
             pending.Remove(entry.Key);
             IncompleteMessages++;
         }
+    }
 
+    public RelayFrameState ReadFrame(ReadOnlySpan<byte> frame, out ChatMessage? message) => ReadFrame(frame, out message, out _);
+
+    public RelayFrameState ReadFrame(ReadOnlySpan<byte> frame, out ChatMessage? message, out RelayOverlayAnchor? overlay) =>
+        ReadFrame(frame, out message, out overlay, out _);
+
+    public RelayFrameState ReadFrame(ReadOnlySpan<byte> frame, out ChatMessage? message, out RelayOverlayAnchor? overlay, out RelayDraft? draft)
+    {
+        ExpireIncomplete();
         message = null;
-        var state = PixelRelayProtocol.Decode(frame, out var fragment);
+        draft = null;
+        var state = PixelRelayProtocol.Decode(frame, out var fragment, out overlay);
         if (state == RelayFrameState.Corrupt)
             RejectedFrames++;
         if (fragment.Payload is null)
@@ -39,7 +52,7 @@ public sealed class PixelRelayReceiver
                 pending.Remove(pending.MinBy(entry => entry.Value.StartTime).Key);
                 IncompleteMessages++;
             }
-            current = new PendingMessage(fragment.Count, fragment.Kind, time);
+            current = new PendingMessage(fragment.Count, fragment.Kind, clock.GetTimestamp());
             pending.Add(key, current);
         }
         if (current.Parts.Length != fragment.Count || current.Kind != fragment.Kind)
@@ -71,8 +84,11 @@ public sealed class PixelRelayReceiver
             part!.CopyTo(payload, position);
             position += part.Length;
         }
-        message = PixelRelayProtocol.DecodeMessage(payload, current.Kind);
-        if (message is not null)
+        if (current.Kind == 4)
+            draft = PixelRelayProtocol.DecodeDraft(payload);
+        else
+            message = PixelRelayProtocol.DecodeMessage(payload, current.Kind);
+        if (message is not null || draft is not null)
             return state;
         RejectedFrames++;
         return RelayFrameState.Corrupt;
