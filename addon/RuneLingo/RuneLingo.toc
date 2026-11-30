@@ -1,0 +1,12 @@
+## Interface: 16001
+## Title: RuneLingo
+## Notes: Local dictionary and optional Pixel Relay for ordinary World of Warcraft chat
+## Notes-ruRU: Локальный словарь и Pixel Relay для обычных сообщений World of Warcraft
+## Version: 0.4.1
+## SavedVariables: RuneLingoDB
+
+Dictionary.lua
+RelayChannels.lua
+PixelRelay.lua
+RelaySettings.lua
+RuneLingo.lua
