@@ -2,11 +2,13 @@
 
 **Free local chat translation for World of Warcraft: Forever.**
 
+[**Get RuneLingo Companion for Windows**](https://github.com/klev-o/rune-lingo/releases/latest) · Open **Assets** and choose `RuneLingoSetup.exe`.
+
 Read party messages in your language and write a reply from a compact in-game chat window. RuneLingo shows the original alongside its translation and lets you choose which channels to capture. The Windows Companion runs translation through a local Ollama model. There is no RuneLingo subscription, account sign-in or API key. Model speed depends on your PC. WoW’s own access requirements apply.
 
 ## Get started
 
-1. Download `RuneLingoSetup.exe` from [Releases](https://github.com/klev-o/rune-lingo/releases). Confirm your WoW Forever folder, or choose **Companion only** if CurseForge manages the add-on.
+1. Run `RuneLingoSetup.exe`. If you installed the add-on through CurseForge, choose **Companion only**. To install both components, confirm your WoW Forever folder.
 2. Use the first-run wizard to check Ollama, select a local model and try a translation. The setup bundles .NET. The portable ZIP requires [.NET 10 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/10.0).
 3. Restart WoW. Open RuneLingo from the minimap or with `/runelingo`, enable Pixel Relay and select the channels. In Companion, enable capture and auto-translation. Keep the game in the foreground during capture.
 

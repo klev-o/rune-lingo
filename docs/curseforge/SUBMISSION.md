@@ -4,7 +4,8 @@
 | --- | --- |
 | Game / Class | World of Warcraft / Addons |
 | Name | RuneLingo |
-| Summary | Lightweight local chat translation for World of Warcraft: Forever, with in-game replies and no subscription for translation. |
+| Project ID | 1844432 |
+| Summary | Free local chat translation for World of Warcraft: Forever (requires RuneLingo Companion for Windows). |
 | Category | Chat & Communication |
 | License | MIT License |
 | Source | https://github.com/klev-o/rune-lingo |

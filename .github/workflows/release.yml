@@ -72,7 +72,8 @@ jobs:
           $tag = "v$version"
           if ($env:GITHUB_REF -ne "refs/tags/$tag") { throw "Run this publication on tag $tag." }
           $files = (Get-ChildItem -LiteralPath release -File).FullName
-          gh release create $tag --verify-tag --generate-notes --latest @files
+          $setupNotes = 'Download RuneLingoSetup.exe under Assets. Choose **Companion only** if you installed the add-on through CurseForge. On first launch, the wizard checks Ollama, helps you choose a local model and runs a test translation.'
+          gh release create $tag --verify-tag --title "RuneLingo Companion $version" --notes $setupNotes --generate-notes --latest @files
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
   curseforge:

@@ -1,5 +1,7 @@
 **Built for World of Warcraft: Forever.**
 
+**Translation requires RuneLingo Companion for Windows.** Open **Source**, then follow **Get RuneLingo Companion for Windows** on GitHub. Under **Assets**, choose `RuneLingoSetup.exe`. Choose **Companion only** if you installed the add-on through CurseForge.
+
 Run dungeons with players who speak another language. Read party calls, ask where a quest item drops, and write a reply without leaving the game.
 
 RuneLingo is a lightweight chat add-on with a separate Windows Companion. Choose the channels you want to translate and keep the original message visible above its translation. The add-on gives you a compact chat window with adjustable text size and background opacity.
@@ -14,7 +16,7 @@ RuneLingo is a lightweight chat add-on with a separate Windows Companion. Choose
 ### Getting started
 
 1. Install the RuneLingo add-on for the **Forever** game version.
-2. Set up **RuneLingo Companion for Windows**, Ollama and one local translation model. The project’s source repository has the Windows setup instructions.
+2. Open RuneLingo Companion and use its setup wizard to check Ollama and select a local translation model.
 3. In WoW, open RuneLingo from the minimap or type `/runelingo`. Enable Pixel Relay and select the channels you want.
 4. In Companion, enable capture and auto-translation. Keep WoW in the foreground while capturing chat.
 
