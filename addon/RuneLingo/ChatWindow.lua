@@ -6,9 +6,15 @@ local ru = GetLocale() == "ruRU"
 local frame, settings, languageMenu, opacityPanel, opacitySlider, fontLabel, fontWeightButton
 local adjusting = false
 local headerHeight, bottomInset, sideInset = 28, 69, 3
+local latestSize, latestGap = 18, 2
+local messageBottomInset = bottomInset + latestSize + latestGap
 local opacityPanelHeight = 38
 local scrollCount, scrollReset = 0, 0
-local minWidth, minHeight = 355, 202
+local minWidth, minHeight = 394, 202
+local panelNames = { "AuctionFrame", "AuctionHouseFrame", "TradeFrame", "GossipFrame", "QuestFrame", "MerchantFrame",
+    "BankFrame", "MailFrame", "GarrisonCapacitiveDisplayFrame", "ItemTextFrame", "LootFrame", "WorldMapFrame", "GameMenuFrame",
+    "SettingsPanel", "StaticPopup1", "StaticPopup2", "StaticPopup3", "StaticPopup4", "ContainerFrameCombinedBags",
+    "GameTooltip", "DropDownList1", "DropDownList2" }
 local languages = { "Русский", "English", "Deutsch", "Français", "Español", "Português",
     "Italiano", "Polski", "Українська", "简体中文", "한국어", "日本語" }
 
@@ -133,15 +139,17 @@ local function createDraftControls()
     draft:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
     draft:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
 
-    local languageButton = button(frame, languages[targetLanguage()], 107, 23)
+    local languageButton = button(frame, languages[targetLanguage()], 93, 23)
     languageButton:SetPoint("BOTTOMLEFT", 8, 14)
-    local translate = button(frame, ru and "Перевести" or "Translate", 103, 23)
+    local translate = button(frame, ru and "Перевести" or "Translate", 87, 23)
     translate:SetPoint("LEFT", languageButton, "RIGHT", 5, 0)
-    local copy = button(frame, ru and "Копировать" or "Copy", 104, 23)
+    local copy = button(frame, ru and "Копировать" or "Copy", 96, 23)
     copy:SetPoint("LEFT", translate, "RIGHT", 5, 0)
+    local clear = button(frame, ru and "Очистить" or "Clear", 78, 23)
+    clear:SetPoint("LEFT", copy, "RIGHT", 5, 0)
     local status = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     status:SetPoint("BOTTOMLEFT", 9, 2)
-    status:SetPoint("BOTTOMRIGHT", -112, 2)
+    status:SetPoint("BOTTOMRIGHT", -22, 2)
     status:SetJustifyH("LEFT")
     status:SetText(ru and "Для перевода включите Pixel Relay в Companion." or "For translations, start Pixel Relay in Companion.")
 
@@ -179,9 +187,35 @@ local function createDraftControls()
     end
     translate:SetScript("OnClick", function() submit(false) end)
     copy:SetScript("OnClick", function() submit(true) end)
+    clear:SetScript("OnClick", function()
+        local queued = ns.PixelRelay.ClearDraft()
+        draft:SetText("")
+        draft:ClearFocus()
+        languageMenu:Hide()
+        status:SetText(queued and (ru and "Черновик очищен." or "Draft cleared.")
+            or (ru and "Полоса недоступна для очистки перевода." or "Pixel Relay unavailable to clear the translation."))
+    end)
 
-    local latest = button(frame, ru and "К новым" or "Latest", 78, 18)
-    latest:SetPoint("BOTTOMRIGHT", -22, 1)
+end
+
+local function createLatestButton()
+    local latest = button(frame, "", latestSize, latestSize)
+    latest:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -sideInset, bottomInset)
+    for _, y in ipairs({ 3, -2 }) do
+        for _, x in ipairs({ -4, 4 }) do
+            local line = latest:CreateLine(nil, "OVERLAY")
+            line:SetThickness(1.3)
+            line:SetColorTexture(0.94, 0.79, 0.49, 1)
+            line:SetStartPoint("CENTER", latest, x, y)
+            line:SetEndPoint("CENTER", latest, 0, y - 3)
+        end
+    end
+    latest:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
+        GameTooltip:SetText(ru and "К новым сообщениям" or "Jump to latest messages")
+        GameTooltip:Show()
+    end)
+    latest:SetScript("OnLeave", function() GameTooltip:Hide() end)
     latest:SetScript("OnClick", function()
         scrollCount = 0
         scrollReset = (scrollReset + 1) % 65536
@@ -212,7 +246,8 @@ end
 
 local function createWindow()
     frame = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
-    frame:SetFrameStrata("DIALOG")
+    frame:Hide()
+    frame:SetFrameStrata("LOW")
     frame:SetClampedToScreen(true)
     frame:SetMovable(true)
     frame:SetResizable(true)
@@ -222,7 +257,7 @@ local function createWindow()
 
     local messageArea = CreateFrame("Frame", nil, frame)
     messageArea:SetPoint("TOPLEFT", frame, "TOPLEFT", sideInset, -headerHeight)
-    messageArea:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -sideInset, bottomInset)
+    messageArea:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -sideInset, messageBottomInset)
     if messageArea.SetMouseMotionEnabled then messageArea:SetMouseMotionEnabled(true) end
     messageArea:EnableMouseWheel(true)
     messageArea:SetScript("OnMouseWheel", function(_, delta)
@@ -235,6 +270,10 @@ local function createWindow()
         stopAdjusting()
         if languageMenu then languageMenu:Hide() end
         if opacityPanel then opacityPanel:Hide() end
+        if chat.OnVisibilityChanged then chat.OnVisibilityChanged() end
+    end)
+    frame:SetScript("OnShow", function()
+        if chat.OnVisibilityChanged then chat.OnVisibilityChanged() end
     end)
     UIParent:HookScript("OnSizeChanged", function()
         if frame:IsShown() and not adjusting then position() end
@@ -307,6 +346,7 @@ local function createWindow()
     grip:SetScript("OnMouseUp", stopAdjusting)
     createOpacityControls()
     createDraftControls()
+    createLatestButton()
 end
 
 function chat.Toggle(database)
@@ -320,6 +360,46 @@ function chat.Toggle(database)
     updateFontWeightButton()
     position()
     frame:Show()
+end
+
+function chat.IsShown()
+    return frame and frame:IsShown() or false
+end
+
+local function occlusions(left, top, right, bottom, width, height)
+    local originX, originY, originScale = UIParent:GetLeft(), UIParent:GetTop(), UIParent:GetEffectiveScale()
+    local seen, cuts = {}, {}
+    local function add(panel)
+        if (type(panel) ~= "table" and type(panel) ~= "userdata") or panel == frame or seen[panel] or
+            not panel.GetRect or not panel.IsVisible or (panel.IsForbidden and panel:IsForbidden()) or not panel:IsVisible() then return end
+        seen[panel] = true
+        local ok, x, y, w, h = pcall(panel.GetRect, panel)
+        if not ok or not x or not y or not w or not h then return end
+        if issecretvalue and (issecretvalue(x) or issecretvalue(y) or issecretvalue(w) or issecretvalue(h)) then return end
+        local scale = panel:GetEffectiveScale() / originScale
+        local x1, y1 = x * scale - originX, originY - (y + h) * scale
+        local x2, y2 = x1 + w * scale, y1 + h * scale
+        x1, y1, x2, y2 = math.max(left, x1), math.max(top, y1), math.min(right, x2), math.min(bottom, y2)
+        if x1 >= x2 or y1 >= y2 then return end
+        local cut = { math.floor(x1 / width * 10000), math.floor(y1 / height * 10000),
+            math.ceil(x2 / width * 10000), math.ceil(y2 / height * 10000) }
+        if #cuts < 13 then cuts[#cuts + 1] = cut
+        else
+            -- Merge extra panels into the last rectangle to keep the overlay state in one frame.
+            local last = cuts[#cuts]
+            last[1], last[2] = math.min(last[1], cut[1]), math.min(last[2], cut[2])
+            last[3], last[4] = math.max(last[3], cut[3]), math.max(last[4], cut[4])
+        end
+    end
+    for _, name in ipairs(panelNames) do add(_G[name]) end
+    if UIPanelWindows then for name in pairs(UIPanelWindows) do add(_G[name]) end end
+    for _, names in ipairs({ UIChildWindows or {}, UISpecialFrames or {} }) do
+        for _, name in ipairs(names) do add(_G[name]) end
+    end
+    for index = 1, 13 do add(_G["ContainerFrame" .. index]) end
+    add(ns.MainPanel)
+    add(ns.RelaySettingsPanel)
+    return cuts
 end
 
 function chat.GetOverlayBounds()
@@ -339,7 +419,7 @@ function chat.GetOverlayBounds()
     updateFontLabel(logicalSize)
     local size = math.max(8, math.min(128, math.floor(logicalSize * pixels / height + 0.5)))
     local topInset = headerHeight + (opacityPanel:IsShown() and opacityPanelHeight or 0)
-    return coordinate(x + sideInset, width), coordinate(y + topInset, height),
-        coordinate(x + w - sideInset, width), coordinate(y + h - bottomInset, height),
-        size, scrollCount, scrollReset, settings.chatFontBold == true
+    local left, top, right, bottom = x + sideInset, y + topInset, x + w - sideInset, y + h - messageBottomInset
+    return coordinate(left, width), coordinate(top, height), coordinate(right, width), coordinate(bottom, height),
+        size, scrollCount, scrollReset, settings.chatFontBold == true, occlusions(left, top, right, bottom, width, height)
 end

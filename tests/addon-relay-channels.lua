@@ -1,5 +1,5 @@
 local ns = {}
-assert(loadfile("addon/RuneLingo/Dictionary.lua"))("RuneLingo", ns)
+assert(loadfile("addon/RuneLingo/ChatSafety.lua"))("RuneLingo", ns)
 assert(loadfile("addon/RuneLingo/RelayChannels.lua"))("RuneLingo", ns)
 local channels = ns.RelayChannels
 local db = {}

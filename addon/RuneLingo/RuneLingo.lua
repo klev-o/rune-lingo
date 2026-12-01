@@ -1,32 +1,20 @@
 local addonName, ns = ...
 local ru = GetLocale() == "ruRU"
 local L = ru and {
-    hint = "Подсказка словаря · EN → RU",
-    waiting = "Ожидание сообщения со словарным термином.",
-    toggle = "Словарь для /s, группы и гильдии",
-    test = "Пример",
-    copyOwn = "Выделить моё /s",
-    added = "Термин сохранён.",
-    usage = "/runelingo add <слово> <подсказка>",
-    minimapHelp = "Клик — открыть. Перетаскивание — переместить по ободу.",
+    minimapHelp = "Клик открывает меню. Перетащите значок вдоль обода.",
+    glossaryMoved = "Добавляйте термины в разделе «Словарь» в Companion.",
     relayOn = "Pixel Relay включён. Проверьте сигнал в Companion.",
     relayOff = "Pixel Relay выключен.",
     relayUnavailable = "Pixel Relay недоступен в этом клиенте.",
     relayTest = "Тест поставлен в очередь. Проверьте строку [Test] в Companion.",
     relayBusy = "Тест недоступен. Проверьте, включена ли полоса и разрешён ли обычный чат.",
     relayCorner = "Полоса перемещена в угол. Companion найдёт её при передаче.",
-    relayMove = "Перетащите полосу мышью. Отпустите для сохранения, правый клик — отмена.",
+    relayMove = "Перетащите полосу мышью. Отпустите для сохранения. Правый клик отменяет перемещение.",
     relayMoveUnavailable = "Сначала включите Pixel Relay. Полосу можно перемещать в обычном игровом режиме.",
     relayCounts = "В очереди %d, показано %d, отброшено %d.",
 } or {
-    hint = "Dictionary hint · EN → RU",
-    waiting = "Waiting for a message with a dictionary term.",
-    toggle = "Dictionary for /s, party and guild",
-    test = "Example",
-    copyOwn = "Select my /s",
-    added = "Term saved.",
-    usage = "/runelingo add <word> <hint>",
     minimapHelp = "Click to open. Drag to move along the rim.",
+    glossaryMoved = "Add terms in the Companion glossary.",
     relayOn = "Pixel Relay is on. Check the signal in Companion.",
     relayOff = "Pixel Relay is off.",
     relayUnavailable = "Pixel Relay is unavailable on this client.",
@@ -44,15 +32,9 @@ end
 
 local relay = ns.PixelRelay
 local registeredChat = {}
-local dictionaryEvents = { CHAT_MSG_SAY = true, CHAT_MSG_PARTY = true,
-    CHAT_MSG_PARTY_LEADER = true, CHAT_MSG_GUILD = true }
-
-local function safeLabel(text)
-    return (text:gsub("|", "||"))
-end
-
 local panel = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
-panel:SetSize(390, 268)
+ns.MainPanel = panel
+panel:SetSize(438, 167)
 panel:SetPoint("CENTER")
 panel:SetFrameStrata("DIALOG")
 panel:SetClampedToScreen(true)
@@ -74,85 +56,56 @@ local close = CreateFrame("Button", nil, panel, "UIPanelCloseButton")
 close:SetPoint("TOPRIGHT", -3, -3)
 close:SetScript("OnClick", function() panel:Hide() end)
 
+local function label(text, template, x, y)
+    local value = panel:CreateFontString(nil, "OVERLAY", template)
+    value:SetPoint("TOPLEFT", x, y)
+    value:SetJustifyH("LEFT")
+    value:SetText(text)
+    return value
+end
+
+local function menuButton(text, y)
+    local control = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    control:SetSize(144, 25)
+    control:SetPoint("TOPRIGHT", -16, y)
+    control:SetText(text)
+    return control
+end
+
+label(ru and "Чат и перевод" or "Chat and translation", "GameFontNormal", 17, -52)
+label(ru and "Сообщения и исходящий черновик" or "Messages and outgoing drafts", "GameFontHighlightSmall", 17, -73)
+local chatButton = menuButton(ru and "Открыть чат" or "Open chat", -54)
+
+local divider = panel:CreateTexture(nil, "ARTWORK")
+divider:SetPoint("TOPLEFT", 17, -99)
+divider:SetPoint("TOPRIGHT", -17, -99)
+divider:SetHeight(1)
+divider:SetColorTexture(0.62, 0.45, 0.24, 0.55)
+
+label(ru and "Захват чата" or "Chat capture", "GameFontNormal", 17, -112)
+local relayStateLabel = label("", "GameFontHighlightSmall", 17, -133)
+local relayButton = menuButton(ru and "Настройки захвата" or "Capture settings", -113)
+
+local function updateChatButton()
+    chatButton:SetText(ns.ChatWindow.IsShown() and (ru and "Закрыть чат" or "Close chat")
+        or (ru and "Открыть чат" or "Open chat"))
+end
+ns.ChatWindow.OnVisibilityChanged = updateChatButton
+
 local function toggleChat()
-    panel:Hide()
-    ns.RelaySettings.Hide()
     ns.ChatWindow.Toggle(RuneLingoDB)
 end
-
-local chatButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-chatButton:SetSize(80, 22)
-chatButton:SetPoint("TOPRIGHT", -38, -12)
-chatButton:SetText(ru and "Чат" or "Chat")
 chatButton:SetScript("OnClick", toggleChat)
 
-local enabled = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
-enabled:SetPoint("TOPLEFT", 11, -42)
-local enabledLabel = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-enabledLabel:SetPoint("LEFT", enabled, "RIGHT", 4, 0)
-enabledLabel:SetText(L.toggle)
-
-local function bodyText(template, y)
-    local label = panel:CreateFontString(nil, "OVERLAY", template)
-    label:SetPoint("TOPLEFT", 17, y)
-    label:SetPoint("RIGHT", panel, "RIGHT", -17, 0)
-    label:SetHeight(43)
-    label:SetJustifyH("LEFT")
-    label:SetJustifyV("TOP")
-    return label
+local function updateHome()
+    local active = RuneLingoDB.relayEnabled
+    relayStateLabel:SetText(active and (ru and "Передача в Companion включена" or "Sending to Companion is on")
+        or (ru and "Передача в Companion выключена" or "Sending to Companion is off"))
+    if active then relayStateLabel:SetTextColor(0.55, 0.83, 0.67)
+    else relayStateLabel:SetTextColor(0.68, 0.75, 0.85) end
+    updateChatButton()
 end
-
-local original = bodyText("GameFontHighlight", -88)
-local mode = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-mode:SetPoint("TOPLEFT", 17, -133)
-mode:SetText(L.hint)
-local hint = bodyText("GameFontHighlight", -150)
-hint:SetText(L.waiting)
-
-local function showHint(text, author)
-    if not ns.IsPlainString(text) or not ns.IsPlainString(author) then
-        return
-    end
-    local translated = ns.TranslateDictionary(text, RuneLingoDB.terms)
-    if translated then
-        original:SetText(safeLabel(author .. ": " .. text))
-        hint:SetText(safeLabel(translated))
-    end
-end
-
-local testButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-testButton:SetSize(94, 24)
-testButton:SetPoint("BOTTOMRIGHT", -14, 12)
-testButton:SetText(L.test)
-testButton:SetScript("OnClick", function() showHint("LFG tank, PST.", "RuneLingo") end)
-
-local lastOwnSay
-local copyField = CreateFrame("EditBox", nil, panel, "InputBoxTemplate")
-copyField:SetPoint("BOTTOMLEFT", 22, 46)
-copyField:SetPoint("BOTTOMRIGHT", -20, 46)
-copyField:SetHeight(24)
-copyField:SetAutoFocus(false)
-copyField:SetScript("OnEscapePressed", function(self) self:Hide() end)
-copyField:SetScript("OnHide", function(self) self:ClearFocus() end)
-copyField:Hide()
-
-local copyButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-copyButton:SetSize(135, 24)
-copyButton:SetPoint("RIGHT", testButton, "LEFT", -7, 0)
-copyButton:SetText(L.copyOwn)
-copyButton:Disable()
-copyButton:SetScript("OnClick", function()
-    if not lastOwnSay then return end
-    copyField:SetText(lastOwnSay)
-    copyField:Show()
-    copyField:SetFocus()
-    copyField:HighlightText()
-end)
-
-local relayButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-relayButton:SetSize(112, 24)
-relayButton:SetPoint("BOTTOMLEFT", 14, 12)
-relayButton:SetText("Pixel Relay")
+panel:SetScript("OnShow", updateHome)
 
 local function setRelay(enabled)
     RuneLingoDB.relayEnabled = enabled
@@ -160,6 +113,7 @@ local function setRelay(enabled)
     if not available then
         RuneLingoDB.relayEnabled = false
     end
+    updateHome()
     return available
 end
 
@@ -187,9 +141,7 @@ local function testRelay()
 end
 
 local relayActions = {
-    toggle = function() changeRelay(not RuneLingoDB.relayEnabled) end,
     move = moveRelay,
-    test = testRelay,
     back = function() panel:Show() end,
 }
 
@@ -200,16 +152,6 @@ local function openRelaySettings()
 end
 
 relayButton:SetScript("OnClick", openRelaySettings)
-
-enabled:SetScript("OnClick", function(self)
-    RuneLingoDB.enabled = self:GetChecked() and true or false
-    if not RuneLingoDB.enabled then
-        lastOwnSay = nil
-        copyButton:Disable()
-        copyField:SetText("")
-        copyField:Hide()
-    end
-end)
 
 local function togglePanel()
     if ns.RelaySettings.IsShown() then
@@ -335,9 +277,7 @@ events:SetScript("OnEvent", function(self, event, ...)
     if event == "ADDON_LOADED" then
         if message ~= addonName then return end
         RuneLingoDB = type(RuneLingoDB) == "table" and RuneLingoDB or {}
-        RuneLingoDB.terms = type(RuneLingoDB.terms) == "table" and RuneLingoDB.terms or {}
         ns.RelayChannels.Initialize(RuneLingoDB)
-        enabled:SetChecked(RuneLingoDB.enabled ~= false)
         setRelay(RuneLingoDB.relayEnabled == true)
         addMinimapButton()
         self:UnregisterEvent("ADDON_LOADED")
@@ -358,16 +298,7 @@ events:SetScript("OnEvent", function(self, event, ...)
     local index = select(8, ...)
     local senderGuid = select(12, ...)
     relay.Receive(event, author, message, select(11, ...), index, senderGuid)
-    if RuneLingoDB.enabled ~= false and dictionaryEvents[event] then
-        if event == "CHAT_MSG_SAY" and ns.IsPlainString(message) and ns.IsPlainString(author) then
-            local playerGuid = UnitGUID("player")
-            if ns.IsPlainString(senderGuid) and ns.IsPlainString(playerGuid) and senderGuid == playerGuid then
-                lastOwnSay = message
-                copyButton:Enable()
-            end
-        end
-        showHint(message, author)
-    end
+
 end)
 
 SLASH_RUNELINGO1 = "/runelingo"
@@ -403,12 +334,8 @@ SlashCmdList.RUNELINGO = function(input)
         printStatus("/runelingo relay on|off|move|test|left|right|status")
         return
     end
-    local term, translation = input:match("^%s*add%s+([%w_]+)%s+(.+)$")
-    if term and #term <= 40 and #translation <= 160 then
-        RuneLingoDB.terms[term:lower()] = translation
-        printStatus(L.added)
-    elseif input:match("^%s*add") then
-        printStatus(L.usage)
+    if input:match("^%s*add%s") or input:match("^%s*add%s*$") then
+        printStatus(L.glossaryMoved)
     else
         togglePanel()
     end

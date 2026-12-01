@@ -106,17 +106,36 @@ public static class PixelRelayProtocol
             return RelayFrameState.Connected;
         if (kind == 3)
         {
-            if (sequence != 0 || index != 0 || count != 1 || length is not (8 or 9 or 13 or 14))
+            if (sequence != 0 || index != 0 || count != 1 || (length is not (8 or 9 or 13 or 14) && length < 23))
                 return RelayFrameState.Corrupt;
             var payload = frame[HeaderLength..(HeaderLength + length)];
-            if (length == 14 && payload[13] > 1)
+            if (length >= 14 && payload[13] > 1)
                 return RelayFrameState.Corrupt;
+            RelayOverlayOcclusion[]? occlusions = null;
+            if (length >= 23)
+            {
+                var rectangles = payload[14];
+                if (rectangles is < 1 or > 13 || length != 15 + rectangles * 8)
+                    return RelayFrameState.Corrupt;
+                occlusions = new RelayOverlayOcclusion[rectangles];
+                for (var i = 0; i < rectangles; i++)
+                {
+                    var rect = payload[(15 + i * 8)..];
+                    var cut = new RelayOverlayOcclusion(BinaryPrimitives.ReadUInt16BigEndian(rect),
+                        BinaryPrimitives.ReadUInt16BigEndian(rect[2..]), BinaryPrimitives.ReadUInt16BigEndian(rect[4..]),
+                        BinaryPrimitives.ReadUInt16BigEndian(rect[6..]));
+                    if (cut.Left >= cut.Right || cut.Top >= cut.Bottom ||
+                        cut.Right > OverlayCoordinateScale || cut.Bottom > OverlayCoordinateScale)
+                        return RelayFrameState.Corrupt;
+                    occlusions[i] = cut;
+                }
+            }
             var anchor = new RelayOverlayAnchor(BinaryPrimitives.ReadUInt16BigEndian(payload),
                 BinaryPrimitives.ReadUInt16BigEndian(payload[2..]), BinaryPrimitives.ReadUInt16BigEndian(payload[4..]),
                 BinaryPrimitives.ReadUInt16BigEndian(payload[6..]), length >= 9 ? payload[8] : 0,
                 length >= 13 ? new RelayOverlayScroll(session, BinaryPrimitives.ReadUInt16BigEndian(payload[9..]),
                     BinaryPrimitives.ReadUInt16BigEndian(payload[11..])) : null,
-                FontBold: length == 14 && payload[13] == 1);
+                FontBold: length >= 14 && payload[13] == 1, Occlusions: occlusions);
             if (anchor != default && (!anchor.IsOpen || anchor.Right > OverlayCoordinateScale || anchor.Bottom > OverlayCoordinateScale))
                 return RelayFrameState.Corrupt;
             if (length >= 9 && anchor.FontPixels is < 8 or > 128)
@@ -135,8 +154,13 @@ public static class PixelRelayProtocol
     internal static RelayDraft? DecodeDraft(ReadOnlySpan<byte> payload)
     {
         const int header = sizeof(uint) + 2;
-        if (payload.Length <= header || payload.Length > header + MaxDraftBytes ||
-            payload[4] == 0 || payload[4] > TranslationLanguages.All.Count || payload[5] is not (1 or 2))
+        if (payload.Length < header || payload.Length > header + MaxDraftBytes ||
+            payload[4] == 0 || payload[4] > TranslationLanguages.All.Count)
+            return null;
+        var time = DateTimeOffset.FromUnixTimeSeconds(BinaryPrimitives.ReadUInt32BigEndian(payload));
+        if (payload[5] == 3 && payload.Length == header)
+            return new RelayDraft("", "", time, CopyOnly: false, Clear: true);
+        if (payload.Length == header || payload[5] is not (1 or 2))
             return null;
         try
         {
@@ -145,7 +169,7 @@ public static class PixelRelayProtocol
                 text.AsSpan().IndexOfAny('\r', '\n', '\0') >= 0)
                 return null;
             return new RelayDraft(text, TranslationLanguages.All[payload[4] - 1].Name,
-                DateTimeOffset.FromUnixTimeSeconds(BinaryPrimitives.ReadUInt32BigEndian(payload)), payload[5] == 2);
+                time, payload[5] == 2);
         }
         catch (DecoderFallbackException)
         {
@@ -246,9 +270,10 @@ public enum RelayFrameState { NoSignal, UnsupportedVersion, Corrupt, Connected }
 public readonly record struct RelayFragment(uint Session, uint Sequence, byte Index, byte Count, byte Kind, byte[]? Payload);
 
 public readonly record struct RelayOverlayAnchor(int Left, int Top, int Right, int Bottom, int FontPixels = 0,
-    RelayOverlayScroll? Scroll = null, bool FontBold = false)
+    RelayOverlayScroll? Scroll = null, bool FontBold = false, IReadOnlyList<RelayOverlayOcclusion>? Occlusions = null)
 {
     public bool IsOpen => Right > Left && Bottom > Top;
 }
 public readonly record struct RelayOverlayScroll(uint Session, ushort Count, ushort Reset);
-public sealed record RelayDraft(string Text, string Language, DateTimeOffset RequestedAt, bool CopyOnly);
+public readonly record struct RelayOverlayOcclusion(int Left, int Top, int Right, int Bottom);
+public sealed record RelayDraft(string Text, string Language, DateTimeOffset RequestedAt, bool CopyOnly, bool Clear = false);

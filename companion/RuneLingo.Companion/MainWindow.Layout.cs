@@ -120,8 +120,8 @@ internal sealed partial class MainWindow
         chatFont.Click += (_, _) => EditOverlayFont();
         overlayButton.Click += (_, _) => ToggleOverlay();
         placeOverlay.Click += (_, _) => EditOverlayPlacement();
-        var relayHint = Caption(T("С Pixel Relay откройте RuneLingo → Чат в игре, чтобы разместить окно.",
-            "With Pixel Relay, open RuneLingo → Chat in WoW to position the window."));
+        var relayHint = Caption(T("С Pixel Relay выберите RuneLingo → Открыть чат в игре, чтобы разместить окно.",
+            "With Pixel Relay, choose RuneLingo → Open chat in WoW to position the window."));
         return Page(
             (Section((SectionTitle(T("Окно перевода", "Translation window")), null),
                 (StatusLine(relayHint), null),

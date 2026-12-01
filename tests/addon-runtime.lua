@@ -14,9 +14,26 @@ end
 
 function ui:SetText(text) self.text = text end
 function ui:GetText() return self.text end
-function ui:Show() self.shown = true end
-function ui:Hide() self.shown = false end
-function ui:IsShown() return self.shown end
+function ui:Show()
+    local changed = not self:IsShown()
+    self.shown = true
+    if changed and self.scripts.OnShow then self.scripts.OnShow(self) end
+end
+function ui:Hide()
+    local changed = self:IsShown()
+    self.shown = false
+    if changed and self.scripts.OnHide then self.scripts.OnHide(self) end
+end
+function ui:IsShown() return rawget(self, "shown") == true end
+function ui:IsVisible()
+    local parent = rawget(self, "parent")
+    return self.shown and (not parent or parent:IsVisible())
+end
+function ui:GetRect()
+    local rect = rawget(self, "rect")
+    if rect then return unpack(rect) end
+end
+function ui:SetFrameStrata(strata) self.strata = strata end
 function ui:SetScript(event, callback) self.scripts[event] = callback end
 function ui:HookScript(event, callback) self.scripts[event] = callback end
 function ui:SetPoint(point, relative, relativePoint, x, y)
@@ -59,11 +76,12 @@ function ui:CreateLine()
     return line
 end
 
-function CreateFrame(kind, name, parent)
+function CreateFrame(kind, name, parent, template)
     local frame = fakeWidget()
     frame.kind = kind
     frame.name = name
     frame.parent = parent
+    frame.template = template
     all[#all + 1] = frame
     return frame
 end
@@ -71,20 +89,17 @@ end
 SlashCmdList = {}
 UIParent, Minimap, GameTooltip = fakeWidget(), nil, fakeWidget()
 UIParent.width, UIParent.height, UIParent.left, UIParent.top = 1200, 900, 0, 900
+UIParent:Show()
 GetLocale = function() return "ruRU" end
 issecretvalue = function(value) return value == "secret" end
-UnitGUID = function(unit)
-    assert(unit == "player")
-    return "Player-1"
-end
-
-assert(loadfile("addon/RuneLingo/Dictionary.lua"))("RuneLingo", ns)
+assert(loadfile("addon/RuneLingo/ChatSafety.lua"))("RuneLingo", ns)
 assert(loadfile("addon/RuneLingo/RelayChannels.lua"))("RuneLingo", ns)
 assert(loadfile("addon/RuneLingo/PixelRelay.lua"))("RuneLingo", ns)
 assert(loadfile("addon/RuneLingo/RelaySettings.lua"))("RuneLingo", ns)
 assert(loadfile("addon/RuneLingo/ChatWindow.lua"))("RuneLingo", ns)
 assert(loadfile("addon/RuneLingo/RuneLingo.lua"))("RuneLingo", ns)
 local panel, events = all[1], all[#all]
+RuneLingoDB = { enabled = false }
 events.scripts.OnEvent(events, "ADDON_LOADED", "RuneLingo")
 assert(events.events.CHAT_MSG_GUILD)
 assert(events.events.CHAT_MSG_PARTY)
@@ -122,45 +137,26 @@ Minimap.scripts.OnSizeChanged(Minimap)
 assert(minimap.anchor[5] == 100, "The icon follows the minimap rim after resizing")
 SlashCmdList.RUNELINGO("")
 assert(panel:IsShown())
-SlashCmdList.RUNELINGO("add gg Молодцы!")
-events.scripts.OnEvent(events, "CHAT_MSG_GUILD", "GG", "Player")
-assert(panel.labels[#panel.labels].text == "Молодцы!")
-events.scripts.OnEvent(events, "CHAT_MSG_GUILD", "LFG", "secret")
-assert(panel.labels[#panel.labels].text == "Молодцы!")
-events.scripts.OnEvent(events, "CHAT_MSG_SAY", "WTB", "NearbyPlayer")
-assert(panel.labels[#panel.labels].text == "куплю")
-events.scripts.OnEvent(events, "CHAT_MSG_SAY", "secret", "NearbyPlayer")
-assert(panel.labels[#panel.labels].text == "куплю")
-
-local copyButton, copyField, toggle
-for _, frame in ipairs(all) do
-    if frame.text == "Выделить моё /s" then copyButton = frame end
-    if frame.kind == "EditBox" then copyField = frame end
-    if frame.kind == "CheckButton" then toggle = frame end
+for _, widget in ipairs(all) do
+    assert(widget.kind ~= "CheckButton", "The main menu has no legacy dictionary switch")
 end
-assert(not copyButton.enabled)
-
-local function say(text, guid)
-    events.scripts.OnEvent(events, "CHAT_MSG_SAY", text, "SoloPlayer", "", "", "", "", 0, 0, "", 0, 1, guid)
+local forward = ns.PixelRelay.Receive
+local seen = {}
+ns.PixelRelay.Receive = function(event, author, message)
+    seen[#seen + 1] = { event, author, message }
 end
-say("Can you help me?", "Player-1")
-assert(copyButton.enabled)
-say("Someone else's message", "Player-2")
-say("secret", "Player-1")
-say("Unknown sender", "secret")
-copyButton.scripts.OnClick(copyButton)
-assert(copyField.text == "Can you help me?")
-assert(copyField:IsShown() and copyField.focused and copyField.highlighted)
-toggle:SetChecked(false)
-toggle.scripts.OnClick(toggle)
-assert(not copyField:IsShown() and copyField.text == "" and not copyButton.enabled)
+for _, event in ipairs({ "CHAT_MSG_GUILD", "CHAT_MSG_SAY", "CHAT_MSG_WHISPER", "CHAT_MSG_CHANNEL" }) do
+    events.scripts.OnEvent(events, event, "WTB", "Player")
+end
+ns.PixelRelay.Receive = forward
+assert(#seen == 4 and seen[4][3] == "WTB", "The former dictionary setting never gates or rewrites Pixel Relay")
 
 GetChannelList = function() return 2, "Торговля", false end
 local relayButton
 for _, widget in ipairs(all) do
-    if widget.kind == "Button" and widget.text == "Pixel Relay" then relayButton = widget end
+    if widget.kind == "Button" and widget.text == "Настройки захвата" then relayButton = widget end
 end
-assert(relayButton)
+assert(relayButton and relayButton.template == "UIPanelButtonTemplate")
 local firstSettingsFrame = #all + 1
 panel:Show()
 relayButton.scripts.OnClick(relayButton)
@@ -170,7 +166,7 @@ local trade, whisper, filter, move, back
 for _, widget in ipairs(all) do
     if widget.key == "channel:Торговля" then trade = widget end
     if widget.key == "whisper" then whisper = widget end
-    if widget.kind == "EditBox" and widget ~= copyField then filter = widget end
+    if widget.kind == "EditBox" then filter = widget end
     if widget.text == "Переместить полосу" then move = widget end
     if widget.text == "Назад" then back = widget end
 end
@@ -188,13 +184,18 @@ assert(panel:IsShown() and not settingsPanel:IsShown(), "Back restores the main 
 
 local chatButton
 for _, widget in ipairs(all) do
-    if widget.parent == panel and widget.text == "Чат" then chatButton = widget end
+    if widget.text == "Открыть чат" then chatButton = widget end
 end
-assert(chatButton)
+assert(chatButton and chatButton.template == "UIPanelButtonTemplate")
 local firstChat = #all + 1
 chatButton.scripts.OnClick(chatButton)
 local chatFrame, messageArea, titleBar, closeChat = all[firstChat], all[firstChat + 1], all[firstChat + 2], all[firstChat + 3]
-assert(chatFrame:IsShown() and not panel:IsShown())
+assert(chatFrame:IsShown() and panel:IsShown() and chatButton.text == "Закрыть чат")
+chatButton.scripts.OnClick(chatButton)
+assert(not chatFrame:IsShown() and panel:IsShown() and chatButton.text == "Открыть чат")
+chatButton.scripts.OnClick(chatButton)
+assert(chatFrame:IsShown() and panel:IsShown() and chatButton.text == "Закрыть чат")
+assert(chatFrame.strata == "LOW", "The game draws normal interface panels above the Lua chat frame")
 local left, top, right, bottom = ns.ChatWindow.GetOverlayBounds()
 assert(left > 0 and top > 0 and right > left and bottom > top)
 titleBar.scripts.OnDragStart(titleBar)
@@ -204,10 +205,10 @@ titleBar.scripts.OnDragStop(titleBar)
 assert(not chatFrame.moving and RuneLingoDB.chatWindow.x == 400 / 1200)
 assert(select(1, ns.ChatWindow.GetOverlayBounds()) == math.floor(403 / 1200 * 10000 + 0.5))
 closeChat.scripts.OnClick(closeChat)
-assert(not chatFrame:IsShown() and ns.ChatWindow.GetOverlayBounds() == nil)
+assert(not chatFrame:IsShown() and ns.ChatWindow.GetOverlayBounds() == nil and chatButton.text == "Открыть чат")
 SlashCmdList.RUNELINGO("chat")
 assert(chatFrame:IsShown() and chatFrame.anchor[4] == 400, "The chat returns to its saved position")
-local grip, larger, smaller, fontSizeReset, weight, outgoing, translate, copy, language, german, background, slider, latest
+local grip, larger, smaller, fontSizeReset, weight, outgoing, translate, copy, clear, language, german, background, slider, latest
 for index = firstChat, #all do
     local widget = all[index]
     if widget.parent == chatFrame and widget.scripts.OnMouseUp then grip = widget end
@@ -217,10 +218,11 @@ for index = firstChat, #all do
     if widget.parent == chatFrame and widget.text == "B" then weight = widget end
     if widget.parent == chatFrame and widget.text == "Фон 88%" then background = widget end
     if widget.kind == "Slider" then slider = widget end
-    if widget.parent == chatFrame and widget.text == "К новым" then latest = widget end
+    if widget.parent == chatFrame and widget.kind == "Button" and #widget.lines == 4 then latest = widget end
     if widget.parent == chatFrame and widget.kind == "EditBox" then outgoing = widget end
     if widget.parent == chatFrame and widget.text == "Перевести" then translate = widget end
     if widget.parent == chatFrame and widget.text == "Копировать" then copy = widget end
+    if widget.parent == chatFrame and widget.text == "Очистить" then clear = widget end
     if widget.parent == chatFrame and widget.text == "English" then language = widget end
     if widget.text == "Deutsch" then german = widget end
 end
@@ -266,6 +268,16 @@ assert(select(6, ns.ChatWindow.GetOverlayBounds()) == 1)
 messageArea.scripts.OnMouseWheel(messageArea, -1)
 messageArea.scripts.OnMouseWheel(messageArea, -1)
 assert(select(6, ns.ChatWindow.GetOverlayBounds()) == 65535)
+grip.scripts.OnMouseDown(grip, "LeftButton")
+chatFrame:SetSize(394, 202)
+grip.scripts.OnMouseUp(grip)
+assert(chatFrame.width == 394 and chatFrame.height == 202)
+assert(latest.anchor[1] == "BOTTOMRIGHT" and latest.anchor[2] == chatFrame and latest.anchor[4] == -3)
+assert(latest.anchor[5] > translate.height + 14, "The latest button is above the draft actions even at minimum width")
+assert(messageArea.anchor[5] - latest.anchor[5] == latest.height + 2, "The rail ends just above the latest button")
+assert(select(4, ns.ChatWindow.GetOverlayBounds()) ==
+    math.floor((UIParent.top - chatFrame.top + chatFrame.height - messageArea.anchor[5]) / UIParent.height * 10000 + 0.5),
+    "Companion uses the same lower edge and cannot cover the latest button")
 latest.scripts.OnClick(latest)
 assert(select(6, ns.ChatWindow.GetOverlayBounds()) == 0 and select(7, ns.ChatWindow.GetOverlayBounds()) == 1)
 local submitted = {}
@@ -281,4 +293,15 @@ translate.scripts.OnClick(translate)
 copy.scripts.OnClick(copy)
 assert(#submitted == 2 and submitted[1][1] == 3 and submitted[1][2] == "Привет" and not submitted[1][3])
 assert(submitted[2][3] and outgoing:GetText() == "Привет", "Copy is a separate action and preserves the draft")
+local clears = 0
+ns.PixelRelay.ClearDraft = function() clears = clears + 1; return true end
+clear.scripts.OnClick(clear)
+assert(outgoing:GetText() == "" and clears == 1, "Clear removes the local draft and requests removal of the preview")
+AuctionFrame = fakeWidget()
+AuctionFrame.rect = { 450, 450, 100, 100 }
+AuctionFrame:Show()
+local cuts = select(9, ns.ChatWindow.GetOverlayBounds())
+assert(#cuts == 1 and cuts[1][1] == 3750 and cuts[1][3] == 4584, "An overlapping auction clips only the intersection")
+AuctionFrame:Hide()
+assert(#select(9, ns.ChatWindow.GetOverlayBounds()) == 0, "Closing the auction restores the body")
 print("PASS Lua addon initialization, settings, chat window placement, and authorized chat samples")

@@ -504,7 +504,7 @@ internal sealed partial class MainWindow : Form
     {
         var age = DateTimeOffset.UtcNow - draft.RequestedAt;
         if (age.TotalSeconds is < -10 or > 30 || !gameWindow.TryGetForeground(out var handle, out var area) ||
-            handle != window || source.GetOverlayBounds(window, area) is null)
+            handle != window || (!draft.Clear && source.GetOverlayBounds(window, area) is null))
             return Task.CompletedTask;
 
         return HandleGameDraftCommandAsync(draft, window, text => CopyForWow(text, inGame: true));
@@ -512,6 +512,16 @@ internal sealed partial class MainWindow : Form
 
     private async Task HandleGameDraftCommandAsync(RelayDraft draft, nint window, Func<string, string> copy)
     {
+        if (draft.Clear)
+        {
+            if (gameDraftWindow == window)
+            {
+                ResetGameDraft();
+                UpdateGameTools();
+            }
+            return;
+        }
+
         if (draft.CopyOnly)
         {
             if (gameDraftWindow == window && gameDraftResult is { } result &&
@@ -783,6 +793,7 @@ internal sealed partial class MainWindow : Form
             if (bounds is not null)
             {
                 var target = EnsureOverlay();
+                target.SetPanelOcclusions(relay.GetOverlayOcclusions(area));
                 target.SetRelaySignalRegions(inGame ? relay.SignalRegions : default);
                 target.UseAddonBackground(true);
                 target.SetChatFont(relay.OverlayFontPixels, relay.OverlayFontBold, overlayFontFamily);
@@ -801,6 +812,7 @@ internal sealed partial class MainWindow : Form
         }
         else if (overlay is { } target)
         {
+            target.SetPanelOcclusions([]);
             target.SetRelaySignalRegions(inGame ? pixelRelay?.SignalRegions ?? default : default);
             target.UseAddonBackground(false);
             target.SetChatFont(0, false, overlayFontFamily);

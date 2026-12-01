@@ -152,8 +152,8 @@ static Task TestPixelRelayAsync()
     const int stride = PixelRelayProtocol.Width * 4;
     var vectors = File.ReadAllLines(Path.Combine(AppContext.BaseDirectory, "pixel-relay-v2.hex"))
         .Select(Convert.FromHexString).ToArray();
-    var data = vectors[..^12];
-    var metadata = vectors[^12..];
+    var data = vectors[..^14];
+    var metadata = vectors[^14..];
     var receiver = new PixelRelayReceiver();
     var corrupted = data[0].ToArray();
     corrupted[PixelRelayProtocol.HeaderLength] ^= 7;
@@ -220,6 +220,11 @@ static Task TestPixelRelayAsync()
     Require(receiver.ReadFrame(metadata[11], out _, out var bold) == RelayFrameState.Connected &&
         bold is { FontPixels: 24, FontBold: true, Scroll: { Count: 65535, Reset: 2 } },
         "Bold weight arrives with the same font size and scroll state");
+    Require(receiver.ReadFrame(metadata[12], out var occlusionChat, out var clipped) == RelayFrameState.Connected &&
+        occlusionChat is null && clipped is { FontBold: true, Occlusions: [var cut] } &&
+        cut == new RelayOverlayOcclusion(3700, 4200, 5500, 7200), "An overlapping panel is decoded separately from chat");
+    Require(receiver.ReadFrame(metadata[13], out var clearChat, out _, out var clearDraft) == RelayFrameState.Connected &&
+        clearChat is null && clearDraft is { Clear: true, Text: "" }, "A clear command carries no chat text");
     var clock = new RelayTestClock();
     var idle = new PixelRelayReceiver(clock);
     idle.ReadFrame(data[0], out var partial);

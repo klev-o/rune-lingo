@@ -69,6 +69,7 @@ end
 
 local function createPanel()
     panel = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+    ns.RelaySettingsPanel = panel
     panel:SetSize(448, 415)
     panel:SetPoint("CENTER")
     panel:SetFrameStrata("DIALOG")
@@ -100,8 +101,8 @@ local function createPanel()
     end)
     test = button(T("Тест сигнала", "Test signal"), 126, 286, function() actions.test() end)
 
-    label(T("Собеседник WoW · Имя или Имя-Сервер (пусто — все)",
-        "WoW whisper partner · Name or Name-Realm (blank for all)"), -87)
+    label(T("Личные сообщения: имя или Имя-Сервер (пусто для всех)",
+        "Whispers: name or Name-Realm (blank for all)"), -87)
     target = CreateFrame("EditBox", nil, panel, "InputBoxTemplate")
     target:SetPoint("TOPLEFT", 22, -108)
     target:SetSize(397, 24)

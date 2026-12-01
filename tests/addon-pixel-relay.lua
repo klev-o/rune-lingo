@@ -1,5 +1,5 @@
 local ns = {}
-assert(loadfile("addon/RuneLingo/Dictionary.lua"))("RuneLingo", ns)
+assert(loadfile("addon/RuneLingo/ChatSafety.lua"))("RuneLingo", ns)
 assert(loadfile("addon/RuneLingo/RelayChannels.lua"))("RuneLingo", ns)
 assert(loadfile("addon/RuneLingo/PixelRelay.lua"))("RuneLingo", ns)
 local relay = ns.PixelRelay
@@ -23,6 +23,7 @@ local fontVector, draftVector, copyVector = expected:read("*l"), expected:read("
 local colorVector = expected:read("*l")
 local scrollingVector, channelColorVector, plainChannelColorVector = expected:read("*l"), expected:read("*l"), expected:read("*l")
 local boldVector = expected:read("*l")
+local occlusionVector, clearVector = expected:read("*l"), expected:read("*l")
 assert(expected:read("*l") == nil)
 expected:close()
 assert(relay.EncodeMessage(1, 1, 1, 1, 0, "Test", ("x"):rep(4097)) == nil)
@@ -239,4 +240,13 @@ assert(not surface.visible and not locator.visible)
 ns.ChatWindow.GetOverlayBounds = function() return 3500, 4200, 7200, 8500, 24, 65535, 2, true end
 relay.SendScroll()
 assert(surface.visible and hex(displayed(surface)) == boldVector, "The idle strip transmits wheel state immediately")
+ns.ChatWindow.GetOverlayBounds = function()
+    return 3500, 4200, 7200, 8500, 24, 65535, 2, true, { { 3700, 4200, 5500, 7200 } }
+end
+callback()
+assert(hex(displayed(surface)) == occlusionVector, "A panel intersection is carried with the overlay anchor")
+callback()
+assert(relay.ClearDraft())
+callback()
+assert(hex(displayed(surface)) == clearVector, "Clear is a separate command without chat text")
 print("PASS Lua Pixel Relay vector, geometry, priority, secret handling and lockdown")

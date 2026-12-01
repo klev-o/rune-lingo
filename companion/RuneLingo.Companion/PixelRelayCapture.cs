@@ -44,11 +44,19 @@ internal sealed class PixelRelayCapture(GameWindow gameWindow) : IChatCapture
         if (window != overlayWindow || overlayAnchor is not { IsOpen: true } anchor ||
             Stopwatch.GetElapsedTime(overlayUpdatedAt, overlayPausedAt ?? Stopwatch.GetTimestamp()) >= OverlayLifetime)
             return null;
+        return ScreenRectangle(area, anchor.Left, anchor.Top, anchor.Right, anchor.Bottom);
+    }
+
+    public Rectangle[] GetOverlayOcclusions(Rectangle area) =>
+        overlayAnchor?.Occlusions?.Select(cut => ScreenRectangle(area, cut.Left, cut.Top, cut.Right, cut.Bottom)).ToArray() ?? [];
+
+    private static Rectangle ScreenRectangle(Rectangle area, int left, int top, int right, int bottom)
+    {
         const double scale = PixelRelayProtocol.OverlayCoordinateScale;
-        return Rectangle.FromLTRB(area.Left + (int)Math.Round(area.Width * anchor.Left / scale),
-            area.Top + (int)Math.Round(area.Height * anchor.Top / scale),
-            area.Left + (int)Math.Round(area.Width * anchor.Right / scale),
-            area.Top + (int)Math.Round(area.Height * anchor.Bottom / scale));
+        return Rectangle.FromLTRB(area.Left + (int)Math.Round(area.Width * left / scale),
+            area.Top + (int)Math.Round(area.Height * top / scale),
+            area.Left + (int)Math.Round(area.Width * right / scale),
+            area.Top + (int)Math.Round(area.Height * bottom / scale));
     }
 
     public Task<IReadOnlyList<ChatMessage>> ReadAsync(CancellationToken cancellationToken)

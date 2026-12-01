@@ -12,6 +12,7 @@ internal sealed class TranslationOverlay : Form
     private OverlayScrollbar? scrollbar;
     private OverlaySignalClip? scrollbarSignalClip;
     private RelaySignalRegions relaySignals;
+    private IReadOnlyList<Rectangle> panelOcclusions = [];
     private bool usesAddonBackground;
     private bool legacyRendering;
     private bool renderQueued;
@@ -136,9 +137,11 @@ internal sealed class TranslationOverlay : Form
     public bool SetRelaySignalRegions(RelaySignalRegions signals)
     {
         relaySignals = signals;
-        var bodyChanged = signalClip.Apply(signals);
-        return (scrollbarSignalClip?.Apply(signals) ?? false) || bodyChanged;
+        var bodyChanged = signalClip.Apply(signals, panelOcclusions);
+        return (scrollbarSignalClip?.Apply(signals, panelOcclusions) ?? false) || bodyChanged;
     }
+
+    public void SetPanelOcclusions(IReadOnlyList<Rectangle> panels) => panelOcclusions = panels;
 
     public void Synchronize(Rectangle? gameArea, OverlayPlacement? placement) =>
         SynchronizeBounds(gameArea is { } area ? OverlayPlacement.Resolve(area, placement) : null);
@@ -170,7 +173,7 @@ internal sealed class TranslationOverlay : Form
         var body = new Rectangle(area.X, area.Y, area.Width - railWidth, area.Height);
         if (Bounds != body)
             Bounds = body;
-        signalClip.Apply(relaySignals);
+        signalClip.Apply(relaySignals, panelOcclusions);
         var peer = scrollbar is { Visible: true } ? scrollbar.Handle : 0;
         if (!Visible && OverlayWindowPlacement.KeepAbove(Handle, game, peer))
             Show();
@@ -196,7 +199,7 @@ internal sealed class TranslationOverlay : Form
         var railBounds = new Rectangle(body.Right, area.Y, railWidth, area.Height);
         if (scrollbar.Bounds != railBounds)
             scrollbar.Bounds = railBounds;
-        scrollbarSignalClip!.Apply(relaySignals);
+        scrollbarSignalClip!.Apply(relaySignals, panelOcclusions);
         UpdateScrollbarThumb();
         if (!scrollbar.Visible && OverlayWindowPlacement.KeepAbove(scrollbar.Handle, game, Handle))
         {
@@ -205,7 +208,7 @@ internal sealed class TranslationOverlay : Form
             if (scrollbar.Bounds != railBounds)
             {
                 scrollbar.Bounds = railBounds;
-                scrollbarSignalClip.Apply(relaySignals);
+                scrollbarSignalClip.Apply(relaySignals, panelOcclusions);
             }
         }
         if (scrollbar.Visible && !OverlayWindowPlacement.KeepAbove(scrollbar.Handle, game, Handle))

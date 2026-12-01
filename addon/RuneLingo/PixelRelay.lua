@@ -221,11 +221,18 @@ function relay.SetCorner(right)
 end
 
 local function nextOverlayFrame()
-    local left, top, right, bottom, font, scroll, reset, bold
-    if ns.ChatWindow then left, top, right, bottom, font, scroll, reset, bold = ns.ChatWindow.GetOverlayBounds() end
+    local left, top, right, bottom, font, scroll, reset, bold, cuts
+    if ns.ChatWindow then left, top, right, bottom, font, scroll, reset, bold, cuts = ns.ChatWindow.GetOverlayBounds() end
     local payload = left and right > left and bottom > top and
         (u16(left) .. u16(top) .. u16(right) .. u16(bottom) .. (font and char(font) or "")
             .. (scroll and u16(scroll) .. u16(reset) .. (bold and char(1) or "") or "")) or nil
+    if payload and cuts and #cuts > 0 then
+        local rectangles = {}
+        for index, cut in ipairs(cuts) do
+            rectangles[index] = u16(cut[1]) .. u16(cut[2]) .. u16(cut[3]) .. u16(cut[4])
+        end
+        payload = payload .. (bold and "" or char(0)) .. char(#rectangles) .. table.concat(rectangles)
+    end
     if payload ~= overlayPayload then
         overlayPayload = payload
         overlayPacket = packFrame(session, 0, 0, 1, 3, payload or string.rep("\0", 8))
@@ -342,6 +349,14 @@ function relay.SubmitDraft(language, text, copyOnly)
     end
     local data = u32(time()) .. char(language, copyOnly and 2 or 1) .. text
     return enqueueFrames(4, fragmentMessage(session, sequence + 1, 4, data)) and "queued" or "unavailable"
+end
+
+function relay.ClearDraft()
+    if not ticker or lockedDown() then return false end
+    for index = #queue, 1, -1 do
+        if queue[index].kind == 4 then table.remove(queue, index) end
+    end
+    return enqueueFrames(4, fragmentMessage(session, sequence + 1, 4, u32(time()) .. char(1, 3)))
 end
 
 local function createGrid(size)
