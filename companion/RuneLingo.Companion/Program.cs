@@ -8,8 +8,16 @@ internal static class Program
     private static void Main()
     {
         ApplicationConfiguration.Initialize();
+        ApplyColorMode();
         using var client = OllamaTranslator.CreateLocalClient();
         using var window = new MainWindow(new OllamaTranslator(client));
         Application.Run(window);
+    }
+
+    internal static void ApplyColorMode()
+    {
+#pragma warning disable WFO5001 // WinForms dark native chrome is opt-in. The app supplies its own surface colors.
+        Application.SetColorMode(SystemColorMode.Dark);
+#pragma warning restore WFO5001
     }
 }

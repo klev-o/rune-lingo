@@ -21,7 +21,7 @@ internal sealed class CaptureHistoryView : DataGridView
         Dock = DockStyle.Fill;
         BackgroundColor = Theme.Panel;
         GridColor = Theme.Background;
-        BorderStyle = BorderStyle.FixedSingle;
+        BorderStyle = BorderStyle.None;
         RowHeadersVisible = false;
         ColumnHeadersVisible = false;
         ScrollBars = ScrollBars.Vertical;

@@ -35,7 +35,7 @@ internal sealed partial class MainWindow
             5.15, 5.4, 7.2)
     ];
 
-    private readonly ComboBox models = Combo();
+    private readonly CompanionComboBox models = Combo();
     private readonly Label modelStatus = Caption("");
     private readonly Button reloadButton = Action(T("Обновить список", "Refresh list"));
     private readonly Button customModelButton = Action(T("Другая модель…", "Other model…"));
@@ -49,18 +49,7 @@ internal sealed partial class MainWindow
     private Panel BuildModels()
     {
         models.Dock = DockStyle.Fill;
-        models.DropDownWidth = 490;
-        models.DrawMode = DrawMode.OwnerDrawFixed;
-        models.DrawItem += (_, e) =>
-        {
-            var selected = (e.State & DrawItemState.Selected) != 0;
-            using var background = new SolidBrush(selected ? Theme.Border : Theme.Panel);
-            e.Graphics.FillRectangle(background, e.Bounds);
-            if (e.Index >= 0 && models.Items[e.Index] is ModelOption option)
-                TextRenderer.DrawText(e.Graphics, option.DisplayName, e.Font, e.Bounds,
-                    Theme.Foreground, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-            e.DrawFocusRectangle();
-        };
+        models.EmptyText = T("Нет установленной модели", "No installed model");
         models.AccessibleName = T("Активная модель", "Active model");
         models.SelectedIndexChanged += (_, _) =>
         {
@@ -78,7 +67,8 @@ internal sealed partial class MainWindow
         picker.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         picker.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         picker.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        models.Margin = new Padding(3, 7, 5, 3);
+        models.Margin = new Padding(0, 1, 10, 0);
+        customModelButton.Margin = Padding.Empty;
         picker.Controls.Add(models, 0, 0);
         picker.Controls.Add(reloadButton, 1, 0);
         picker.Controls.Add(customModelButton, 2, 0);
@@ -87,6 +77,9 @@ internal sealed partial class MainWindow
         modelStatus.Anchor = AnchorStyles.Left;
         status.Controls.Add(modelStatus, 0, 0);
         status.Controls.Add(cancelDownloadButton, 1, 0);
+        cancelDownloadButton.Margin = Padding.Empty;
+        status.Visible = false;
+        modelStatus.TextChanged += (_, _) => status.Visible = modelStatus.Text.Length > 0;
         status.SizeChanged += (_, _) => ResizeStatusText();
         cancelDownloadButton.VisibleChanged += (_, _) => ResizeStatusText();
         void ResizeStatusText()
@@ -98,16 +91,10 @@ internal sealed partial class MainWindow
 
         var catalog = BuildCatalog();
         return Page(
-            (Caption(T("Активная модель перевода", "Active translation model")), null),
-            (picker, null),
-            (status, null),
-            (new Label
-            {
-                Text = T("Каталог моделей", "Model catalog"), AutoSize = true, ForeColor = Theme.Foreground,
-                Margin = new Padding(3, 10, 3, 3)
-            }, null),
-            (Caption(T("Видеопамять указана для перевода. Оставьте запас для WoW.",
-                "Video memory figures cover translation. Leave room for WoW.")), null),
+            (Section((SectionTitle(T("Активная модель", "Active model")), null), (picker, null), (status, null)), null),
+            (SectionTitle(T("Каталог моделей", "Model catalog")), null),
+            (StatusLine(Caption(T("Оценка видеопамяти относится к переводу. Оставьте запас для WoW.",
+                "The memory estimates cover translation. Leave room for WoW."))), null),
             (catalog, 100));
     }
 
@@ -125,17 +112,14 @@ internal sealed partial class MainWindow
         foreach (var entry in Catalog)
         {
             var card = TwoColumns();
-            card.BackColor = Theme.Panel;
-            card.Padding = new Padding(10, 5, 10, 8);
-            card.Margin = new Padding(0, 0, 0, 6);
-            var title = new Label
-            {
-                Text = entry.Title, AutoSize = true,
-                ForeColor = OllamaModelName.Matches(entry.Name, OllamaTranslator.RecommendedModel)
-                    ? Theme.Gold : Theme.Foreground,
-                Anchor = AnchorStyles.Left
-            };
-            var button = Action(T("Скачать", "Download"), title.ForeColor == Theme.Gold);
+            card.BackColor = Theme.Sidebar;
+            card.Padding = new Padding(15, 8, 15, 11);
+            card.Margin = new Padding(0, 0, 0, 8);
+            var title = SectionTitle(entry.Title);
+            title.Anchor = AnchorStyles.Left;
+            title.Margin = new Padding(0, 0, 0, 3);
+            var button = Action(T("Скачать", "Download"), OllamaModelName.Matches(entry.Name, OllamaTranslator.RecommendedModel));
+            button.Margin = Padding.Empty;
             button.AccessibleName = T($"Скачать {entry.Title}", $"Download {entry.Title}");
             button.Click += async (_, _) => await DownloadModelAsync(entry.Name, entry.Title);
             var state = Caption("");
@@ -144,6 +128,7 @@ internal sealed partial class MainWindow
             actions.Dock = DockStyle.None;
             actions.Anchor = AnchorStyles.Right;
             actions.Margin = Padding.Empty;
+            actions.WrapContents = false;
             catalogActions.Add((entry, button, state));
             var description = Caption(entry.Description);
             var footprint = Caption(entry.Footprint);
@@ -217,7 +202,7 @@ internal sealed partial class MainWindow
                         "Download complete. Refresh the list to find the model."))
                 : installed.Length == 0
                     ? T("Ollama подключена. Скачайте модель из каталога.", "Ollama is connected. Download a model from the catalog.")
-                    : T("Ollama подключена. Выбор сохраняется между запусками.", "Ollama is connected. Your selection is saved.");
+                    : "";
         }
         catch (Exception error) when (IsServiceError(error))
         {
@@ -276,7 +261,7 @@ internal sealed partial class MainWindow
         };
         dialog.AcceptButton = submit;
         dialog.CancelButton = cancel;
-        dialog.Controls.Add(Page((hint, null), (nameBox, null), (Row(submit, cancel), null)));
+        dialog.Controls.Add(Page((hint, null), (TextField(nameBox), null), (Row(submit, cancel), null)));
         dialog.ActiveControl = nameBox;
         if (dialog.ShowDialog(this) != DialogResult.OK)
             return;

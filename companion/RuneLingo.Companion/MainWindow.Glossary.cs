@@ -5,7 +5,6 @@ namespace RuneLingo.Companion;
 internal sealed partial class MainWindow
 {
     private const string GlossarySettingsFile = "glossary.json";
-    private readonly Button glossaryNav = Action(T("Словарь", "Glossary"));
     private readonly Panel glossaryView;
     private readonly ComboBox glossarySource = Combo();
     private readonly ComboBox glossaryTarget = Combo();
@@ -13,7 +12,7 @@ internal sealed partial class MainWindow
     private readonly ListView glossaryList = new()
     {
         View = View.Details, Dock = DockStyle.Fill, FullRowSelect = true, MultiSelect = false,
-        HideSelection = false, BackColor = Theme.Panel, ForeColor = Theme.Foreground
+        HideSelection = false, BackColor = Theme.Panel, ForeColor = Theme.Foreground, BorderStyle = BorderStyle.None
     };
     private readonly TextBox glossarySearch = new()
     {
@@ -46,7 +45,6 @@ internal sealed partial class MainWindow
         glossaryTarget.Items.AddRange(labels);
         glossarySource.SelectedIndex = 1;
         glossaryTarget.SelectedIndex = 0;
-        glossarySource.Width = glossaryTarget.Width = 138;
         glossarySource.AccessibleName = T("Язык выражения", "Expression language");
         glossaryTarget.AccessibleName = T("Язык перевода", "Translation language");
         glossarySearch.PlaceholderText = T("Найти сокращение или перевод", "Find an abbreviation or translation");
@@ -55,6 +53,15 @@ internal sealed partial class MainWindow
         glossaryList.Columns.Add(T("Как пишут в чате", "What players type"));
         glossaryList.Columns.Add(T("Как переводить", "Preferred translation"));
         glossaryList.ShowItemToolTips = true;
+        glossaryList.OwnerDraw = true;
+        glossaryList.DrawColumnHeader += (_, e) => DrawGlossaryCell(e.Graphics, e.Bounds, e.Header?.Text ?? "", Theme.Hover, Theme.Muted);
+        glossaryList.DrawItem += (_, e) => e.DrawDefault = false;
+        glossaryList.DrawSubItem += (_, e) =>
+        {
+            var selected = e.Item?.Selected == true;
+            var background = selected ? Theme.Selected : e.ItemIndex % 2 == 0 ? Theme.Panel : Theme.Sidebar;
+            DrawGlossaryCell(e.Graphics, e.Bounds, e.SubItem?.Text ?? "", background, selected ? Theme.Gold : Theme.Foreground);
+        };
         glossaryList.ClientSizeChanged += (_, _) =>
         {
             var available = Math.Max(0, glossaryList.Width - SystemInformation.VerticalScrollBarWidth - 5);
@@ -96,12 +103,27 @@ internal sealed partial class MainWindow
         };
         RefreshGlossaryList();
 
-        return Page(
-            (Row(Caption(T("Язык выражения", "From")), glossarySource, Caption(T("Перевод на", "To")), glossaryTarget), null),
-            (glossarySearch, null),
-            (glossaryList, 100),
-            (Row(add, edit, reset), null),
-            (glossaryStatus, null));
+        var filters = new TableLayoutPanel { ColumnCount = 3, AutoSize = true, Dock = DockStyle.Fill, Margin = Padding.Empty };
+        filters.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 28));
+        filters.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 28));
+        filters.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 44));
+        var from = LabeledField(T("Язык выражения", "Expression language"), glossarySource);
+        var to = LabeledField(T("Перевод на", "Translate to"), glossaryTarget);
+        from.Margin = to.Margin = new Padding(0, 0, 12, 0);
+        filters.Controls.Add(from, 0, 0);
+        filters.Controls.Add(to, 1, 0);
+        filters.Controls.Add(LabeledField(T("Поиск", "Search"), TextField(glossarySearch)), 2, 0);
+        var list = Section((glossaryList, 100), (Row(add, edit, reset), null), (StatusLine(glossaryStatus), null));
+        return Page((Section((filters, null)), null), (list, 100));
+    }
+
+    private void DrawGlossaryCell(Graphics graphics, Rectangle bounds, string text, Color fill, Color color)
+    {
+        using var brush = new SolidBrush(fill);
+        graphics.FillRectangle(brush, bounds);
+        bounds.Inflate(-LogicalToDeviceUnits(8), 0);
+        TextRenderer.DrawText(graphics, text, glossaryList.Font, bounds, color, TextFormatFlags.VerticalCenter |
+            TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
     }
 
     private GlossaryEntry? SelectedGlossaryEntry() =>
@@ -148,11 +170,8 @@ internal sealed partial class MainWindow
             AutoScaleMode = AutoScaleMode.Dpi, Font = bodyFont, BackColor = Theme.Background, ForeColor = Theme.Foreground,
             Padding = new Padding(12, 0, 12, 10), ClientSize = new Size(700, 500), MinimumSize = new Size(600, 440)
         };
-        var exact = new CheckBox
-        {
-            Text = T("Подставлять перевод в фразах точно по словарю", "Use the exact translation within sentences"),
-            AutoSize = true, Checked = entry?.ExactInSentences == true, ForeColor = Theme.Foreground
-        };
+        var exact = new CompanionCheckBox(T("Подставлять перевод в фразах точно по словарю", "Use the exact translation within sentences"))
+            { Checked = entry?.ExactInSentences == true };
         var columns = new DataGridView
         {
             Dock = DockStyle.Fill, BackgroundColor = Theme.Panel, GridColor = Theme.Border, BorderStyle = BorderStyle.FixedSingle,

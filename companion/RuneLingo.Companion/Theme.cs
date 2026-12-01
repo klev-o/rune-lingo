@@ -11,6 +11,13 @@ internal static class Theme
     internal static readonly Color Muted = Color.FromArgb(171, 187, 210);
     internal static readonly Color Gold = Color.FromArgb(232, 191, 114);
     internal static readonly Color Border = Color.FromArgb(56, 75, 100);
+    internal static readonly Color Sidebar = Color.FromArgb(13, 22, 38);
+    internal static readonly Color Hover = Color.FromArgb(29, 43, 62);
+    internal static readonly Color Inactive = Color.FromArgb(122, 140, 164);
+    internal static readonly Color Selected = Color.FromArgb(49, 45, 43);
+    internal static readonly Color GoldHover = Color.FromArgb(248, 210, 141);
+    internal static readonly Color GoldPressed = Color.FromArgb(214, 168, 89);
+    internal static readonly Color Online = Color.FromArgb(123, 194, 159);
 
     internal static void DrawMark(Graphics graphics, Rectangle bounds)
     {

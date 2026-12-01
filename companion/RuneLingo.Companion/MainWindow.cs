@@ -19,7 +19,7 @@ internal sealed partial class MainWindow : Form
     private readonly OllamaTranslator ollama;
     private readonly TranslationQueue translationQueue;
     private readonly CancellationTokenSource lifetime = new();
-    private readonly System.Windows.Forms.Timer captureTimer = new() { Interval = 450 };
+    private readonly System.Windows.Forms.Timer captureTimer = new() { Interval = PixelRelayPollMs };
     private readonly System.Windows.Forms.Timer gameTimer = new() { Interval = 100 };
     private readonly GameWindow gameWindow = new();
     private readonly OverlayScrollCursor overlayScroll = new();
@@ -34,19 +34,15 @@ internal sealed partial class MainWindow : Form
     private readonly ComboBox languages = Combo();
     private readonly ComboBox incomingLanguages = Combo();
     private readonly CaptureHistoryView messages = new();
-    private readonly CheckBox autoTranslate = new()
-    {
-        Text = T("Автоперевод входящих", "Auto-translate incoming"), ForeColor = Theme.Foreground, AutoSize = true,
-        Margin = new Padding(12, 10, 0, 0)
-    };
-    private readonly CheckBox draftShortcut = new()
-    {
-        Text = T("Открывать в WoW по Ctrl+Alt+T", "Open from WoW with Ctrl+Alt+T"), AutoSize = true,
-        ForeColor = Theme.Foreground, Margin = new Padding(10, 8, 0, 0)
-    };
-    private readonly Label engineStatus = Caption("");
+    private readonly CheckBox autoTranslate = new CompanionCheckBox(T("Автоперевод", "Auto-translate"));
+    private readonly CheckBox draftShortcut = new CompanionCheckBox(T("Открывать черновик из WoW по Ctrl+Alt+T",
+        "Open the draft from WoW with Ctrl+Alt+T"));
     private readonly Label translationStatus = Caption("");
-    private readonly Label captureStatus = Caption(T("Захват выключен.", "Capture is off."));
+    private readonly Label captureStatus = new CaptureStatusLabel(CaptureIdleHint());
+    private readonly Label capturePowerStatus = new()
+    {
+        Size = new Size(215, 36), TextAlign = ContentAlignment.MiddleLeft, Margin = new Padding(4, 0, 0, 0)
+    };
     private readonly Label exportStatus = Caption("");
     private readonly Label overlayStatus = Caption("");
     private readonly Button translateButton = Action(T("Перевести", "Translate"), true);
@@ -54,22 +50,23 @@ internal sealed partial class MainWindow : Form
     private readonly Button copyButton = Action(T("Копировать для WoW", "Copy for WoW"));
     private readonly Button overlayButton = Action(T("Включить оверлей", "Enable overlay"));
     private readonly Button placeOverlay = Action(T("Разместить", "Position"));
-    private readonly Button stopCaptureButton = Action(T("Остановить", "Stop"));
-    private readonly Button useMessageButton = Action(T("В переводчик", "Use in translator"), true);
+    private readonly CompanionButton captureToggleButton = new(T("Включить захват", "Turn on capture"), primary: true)
+    {
+        MinimumSize = new Size(182, 36)
+    };
+    private readonly Button useMessageButton = Action(T("В черновик", "Use in draft"));
     private readonly Button exportHistoryButton = Action(T("Экспорт истории…", "Export history…"));
-    private readonly Button translateNav = Action(T("Исходящие", "Outgoing"));
-    private readonly Button modelsNav = Action(T("Модели", "Models"));
-    private readonly Button captureNav = Action(T("Источник", "Capture"));
     private readonly Panel translationView;
     private readonly Panel modelView;
     private readonly Panel captureView;
+    private readonly Panel gameView;
     private CancellationTokenSource? translationRequest;
     private CancellationTokenSource? gameDraftRequest;
     private nint gameDraftWindow;
     private string? gameDraftPreview;
     private (RelayDraft Draft, string Translation)? gameDraftResult;
     private CancellationTokenSource? automaticSession;
-    private CaptureSource? captureSource;
+    private PixelRelayCapture? captureSource;
     private DateTime? lastCaptureBatchAt;
     private TranslationOverlay? overlay;
     private OverlayPlacement? overlayPlacement = OverlayPlacement.Load();
@@ -94,25 +91,15 @@ internal sealed partial class MainWindow : Form
         Font = bodyFont;
         BackColor = Theme.Background;
         ForeColor = Theme.Foreground;
-        ClientSize = new Size(760, 585);
-        MinimumSize = new Size(650, 510);
-        Padding = new Padding(20, 14, 20, 16);
+        ClientSize = new Size(1040, 674);
+        MinimumSize = new Size(828, 565);
 
         translationView = BuildTranslator();
         modelView = BuildModels();
         captureView = BuildCapture();
+        gameView = BuildGamePage();
         glossaryView = BuildGlossary();
-        views.Controls.AddRange([translationView, modelView, captureView, glossaryView]);
-        translateNav.Click += (_, _) => ShowView(translationView);
-        modelsNav.Click += (_, _) => ShowView(modelView);
-        captureNav.Click += (_, _) => ShowView(captureView);
-        glossaryNav.Click += (_, _) => ShowView(glossaryView);
-        var nav = Row(translateNav, modelsNav, captureNav, glossaryNav);
-        nav.Dock = DockStyle.Top;
-        var header = BuildHeader();
-        Controls.Add(views);
-        Controls.Add(nav);
-        Controls.Add(header);
+        Controls.Add(BuildShell());
         ShowView(translationView);
 
         trayMenu.Items.Add(T("Открыть RuneLingo", "Open RuneLingo"), null, (_, _) => RestoreWindow());
@@ -130,22 +117,6 @@ internal sealed partial class MainWindow : Form
         UpdateControls();
     }
 
-    private Panel BuildHeader()
-    {
-        var header = new Panel { Dock = DockStyle.Top, Height = 66 };
-        var glyph = new Panel { Location = new Point(0, 5), Size = new Size(43, 43) };
-        glyph.Paint += (_, e) => Theme.DrawMark(e.Graphics, glyph.ClientRectangle);
-        var title = new Label
-        {
-            Text = "RuneLingo", Font = titleFont, ForeColor = Theme.Foreground,
-            AutoSize = true, Location = new Point(55, 0)
-        };
-        engineStatus.Location = new Point(57, 37);
-        engineStatus.Text = T("Поиск локального AI-движка…", "Checking the local AI engine…");
-        header.Controls.AddRange([glyph, title, engineStatus]);
-        return header;
-    }
-
     private Panel BuildTranslator()
     {
         languages.Items.AddRange(Languages.Select(language => Russian ? language.RussianName : language.Name).ToArray());
@@ -160,73 +131,75 @@ internal sealed partial class MainWindow : Form
         languages.SelectedIndexChanged += (_, _) => ClearResult();
         copyButton.Click += (_, _) => CopyResult();
         draftShortcut.CheckedChanged += (_, _) => UpdateGameTimer();
-        var pasteButton = Action(T("Вставить черновик", "Paste draft"));
+        var pasteButton = Action(T("Вставить", "Paste"));
+        pasteButton.AccessibleName = T("Вставить черновик из буфера", "Paste draft from clipboard");
         pasteButton.Click += (_, _) => PasteDraft();
-        var modelLink = Action(T("Настроить модель", "Set up model"));
-        modelLink.Click += (_, _) => ShowView(modelView);
 
+        var editors = new TableLayoutPanel { ColumnCount = 2, Dock = DockStyle.Fill, Margin = Padding.Empty };
+        editors.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+        editors.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+        editors.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        var draft = Section(
+            (SectionTitle(T("Черновик", "Draft")), null),
+            (EditorSurface(sourceText), 100),
+            (Row(pasteButton, translateButton, cancelTranslationButton), null));
+        var result = Section(
+            (SectionTitle(T("Перевод", "Translation")), null),
+            (EditorSurface(resultText), 100),
+            (Row(copyButton), null));
+        draft.Margin = new Padding(0, 0, 7, 0);
+        result.Margin = new Padding(7, 0, 0, 0);
+        editors.Controls.Add(draft, 0, 0);
+        editors.Controls.Add(result, 1, 0);
+        var status = StatusLine(translationStatus);
         return Page(
-            (Row(Caption(T("Язык исходящих", "Outgoing language")), languages, modelLink), null),
-            (Caption(T("Черновик", "Draft")), null),
-            (sourceText, 50),
-            (Row(translateButton, pasteButton, cancelTranslationButton), null),
-            (Caption(T("Предпросмотр перевода", "Translation preview")), null),
-            (resultText, 50),
-            (Row(copyButton, draftShortcut), null),
-            (translationStatus, null));
+            (Row(InlineCaption(T("Перевести на", "Translate to")), languages), null),
+            (editors, 100),
+            (status, null));
     }
 
     private Panel BuildCapture()
     {
-        var choose = Action(T("Выбрать WoWChatLog.txt", "Choose WoWChatLog.txt"));
-        var pixel = Action("Pixel Relay", true);
         var demo = Action(T("Добавить пример", "Add sample"));
-        var chatFont = Action(T("Шрифт чата…", "Chat font…"));
-        chatFont.Click += (_, _) => EditOverlayFont();
         incomingLanguages.Items.AddRange(Languages.Select(language => Russian ? language.RussianName : language.Name).ToArray());
         incomingLanguages.SelectedIndex = Russian ? 0 : 1;
         incomingLanguages.AccessibleName = T("Язык входящих", "Incoming language");
         incomingLanguages.SelectedIndexChanged += (_, _) => ResetAutomaticTranslation();
-        overlayStatus.Visible = false;
-        overlayStatus.TextChanged += (_, _) => overlayStatus.Visible = overlayStatus.Text.Length > 0;
-        overlayButton.Click += (_, _) => ToggleOverlay();
-        placeOverlay.Click += (_, _) => EditOverlayPlacement();
-        choose.Click += async (_, _) => await ChooseLogAsync();
-        pixel.Click += async (_, _) => await StartCaptureAsync(
-            new CaptureSource("Pixel Relay", new PixelRelayCapture(gameWindow)
-            {
-                SignalRegionsChanged = signals => overlay?.SetRelaySignalRegions(signals) == true
-            }));
+        captureToggleButton.Click += async (_, _) =>
+        {
+            if (captureSource is null)
+                await StartCaptureAsync();
+            else
+                StopCapture();
+        };
         demo.Click += (_, _) =>
         {
             messages.Append([new ChatMessage("Party", "RuneLingo", "LFG Deadmines. Need one healer and a tank.", "")], example: true);
             RefreshOverlay();
         };
-        stopCaptureButton.Click += (_, _) => StopCapture();
         autoTranslate.CheckedChanged += (_, _) => ResetAutomaticTranslation();
         useMessageButton.Click += (_, _) => UseMessage();
         exportHistoryButton.Click += async (_, _) => await ExportHistoryAsync();
         messages.MessageActivated += UseMessage;
         messages.LinkActivated += OpenGameLink;
         messages.SelectionChanged += (_, _) => UpdateControls();
-        return Page(
-            (Row(pixel, stopCaptureButton, overlayButton, placeOverlay), null),
-            (Row(choose, demo, chatFont), null),
+        var source = Section(
+            (SectionTitle("Pixel Relay"), null),
+            (Row(captureToggleButton, capturePowerStatus), null),
             (Row(autoTranslate, incomingLanguages), null),
-            (captureStatus, null),
-            (overlayStatus, null),
-            (messages, 100),
-            (Row(useMessageButton, exportHistoryButton, exportStatus), null));
-    }
-
-    private void ShowView(Panel target)
-    {
-        foreach (Control view in views.Controls)
-            view.Visible = ReferenceEquals(view, target);
-        translateNav.ForeColor = ReferenceEquals(target, translationView) ? Theme.Gold : Theme.Foreground;
-        modelsNav.ForeColor = ReferenceEquals(target, modelView) ? Theme.Gold : Theme.Foreground;
-        captureNav.ForeColor = ReferenceEquals(target, captureView) ? Theme.Gold : Theme.Foreground;
-        glossaryNav.ForeColor = ReferenceEquals(target, glossaryView) ? Theme.Gold : Theme.Foreground;
+            (captureStatus, null));
+        var historyTitle = TwoColumns();
+        var title = SectionTitle(T("История сеанса", "Session history"));
+        title.Anchor = AnchorStyles.Left;
+        historyTitle.Controls.Add(title, 0, 0);
+        historyTitle.Controls.Add(demo, 1, 0);
+        demo.Margin = Padding.Empty;
+        var history = Section(
+            (historyTitle, null),
+            (BuildHistory(), 100),
+            (Row(useMessageButton, exportHistoryButton), null),
+            (StatusLine(exportStatus), null));
+        return Page((source, null), (history, 100));
     }
 
     private async Task TranslateAsync()
@@ -272,33 +245,19 @@ internal sealed partial class MainWindow : Form
         }
     }
 
-    private async Task ChooseLogAsync()
-    {
-        using var picker = new OpenFileDialog
-        {
-            Title = T("Журнал обычного чата WoW", "Ordinary WoW chat log"),
-            Filter = "WoWChatLog.txt|WoWChatLog.txt|*.txt|*.txt",
-            CheckFileExists = true
-        };
-        if (picker.ShowDialog(this) != DialogResult.OK)
-            return;
-
-        await StartCaptureAsync(new CaptureSource(Path.GetFileName(picker.FileName), new ChatLogTail(picker.FileName)));
-    }
-
-    private async Task StartCaptureAsync(CaptureSource source)
+    private async Task StartCaptureAsync()
     {
         ResetGameDraft();
         overlayScroll.Reset();
         RefreshOverlay();
-        captureSource = source;
+        captureSource = new PixelRelayCapture(gameWindow)
+        {
+            SignalRegionsChanged = signals => overlay?.SetRelaySignalRegions(signals) == true
+        };
         ResetAutomaticTranslation();
         lastCaptureBatchAt = null;
-        captureStatus.Text = T("Подключаем источник…", "Opening capture source…");
-        overlayStatus.Text = source.Provider is PixelRelayCapture
-            ? T("В WoW откройте RuneLingo → Чат, чтобы разместить окно.", "In WoW, open RuneLingo → Chat to position the window.")
-            : "";
-        captureTimer.Interval = source.Provider is PixelRelayCapture ? PixelRelayPollMs : 450;
+        captureStatus.Text = T("Запускаем Pixel Relay…", "Starting Pixel Relay…");
+        overlayStatus.Text = "";
         captureTimer.Start();
         UpdateGameTools();
         UpdateControls();
@@ -314,9 +273,9 @@ internal sealed partial class MainWindow : Form
         reading = true;
         try
         {
-            var batch = await active.Provider.ReadAsync(lifetime.Token);
+            var batch = await active.ReadAsync(lifetime.Token);
             if (closed || captureSource != active) return;
-            if (active.Provider is PixelRelayCapture { HasOverlayControl: true } relayState)
+            if (active.HasOverlayControl)
             {
                 if (overlayButton.Enabled)
                 {
@@ -324,8 +283,8 @@ internal sealed partial class MainWindow : Form
                     UpdateControls();
                 }
                 UpdateGameTools();
-                if (relayState.TakeDraft() is { } request)
-                    _ = HandleGameDraftAsync(relayState, request.Draft, request.Window);
+                if (active.TakeDraft() is { } request)
+                    _ = HandleGameDraftAsync(active, request.Draft, request.Window);
             }
             if (batch.Count > 0)
             {
@@ -335,9 +294,7 @@ internal sealed partial class MainWindow : Form
                 QueueAutomaticTranslations(batch, firstRow);
                 UpdateControls();
             }
-            var status = active.Provider is PixelRelayCapture relay
-                ? RelayStatus(relay)
-                : T("Читаем новые строки", "Reading new lines") + $" · {active.Name}";
+            var status = RelayStatus(active);
             if (lastCaptureBatchAt is { } received)
                 status += T(" · Получено в ", " · Last received ") + received.ToString("HH:mm:ss");
             if (captureStatus.Text != status)
@@ -358,19 +315,22 @@ internal sealed partial class MainWindow : Form
     {
         var status = relay.State switch
         {
-            PixelCaptureState.Connected => T("Полоса найдена", "Signal detected"),
             PixelCaptureState.WaitingForGame => T("Переключитесь в окно WoW", "Switch to the WoW window"),
             PixelCaptureState.Unavailable => T("Область недоступна. Проверьте оконный режим", "Region unavailable. Check windowed mode"),
             PixelCaptureState.Corrupt => T("Повреждённый сигнал. Проверьте масштаб и видимость полосы",
                 "Corrupted signal. Check UI scale and strip visibility"),
             PixelCaptureState.VersionMismatch => T("Версии протокола различаются", "Protocol versions differ"),
+            // The addon hides the strip between messages and brief overlay updates.
             _ => T("Ожидаем сообщение или тест из аддона", "Waiting for chat or an addon test")
         };
         var age = relay.TimestampAge is { } duration
             ? $" · {T("Возраст метки", "Timestamp age")} {duration.TotalSeconds:0.0} {T("с", "s")}"
             : "";
-        return $"Pixel Relay · {status} · {T("Строк", "Rows")} {relay.Received} · {T("Ошибок", "Errors")} {relay.Rejected + relay.Incomplete}{age}";
+        return $"{status} · {T("Строк", "Rows")} {relay.Received} · {T("Ошибок", "Errors")} {relay.Rejected + relay.Incomplete}{age}";
     }
+
+    private static string CaptureIdleHint() => T("Выберите каналы в настройках Pixel Relay в игре.",
+        "Choose channels in the Pixel Relay settings in WoW.");
 
     private void StopCapture()
     {
@@ -381,7 +341,7 @@ internal sealed partial class MainWindow : Form
         captureSource = null;
         ResetAutomaticTranslation();
         lastCaptureBatchAt = null;
-        captureStatus.Text = T("Захват выключен.", "Capture is off.");
+        captureStatus.Text = CaptureIdleHint();
         overlayStatus.Text = "";
         UpdateGameTools();
         UpdateControls();
@@ -816,7 +776,7 @@ internal sealed partial class MainWindow : Form
             return;
         var inGame = gameWindow.TryGetForeground(out var gameHandle, out var area);
         var gameVisible = inGame || gameWindow.TryGetRecentWindow(out gameHandle, out area);
-        var pixelRelay = captureSource?.Provider as PixelRelayCapture;
+        var pixelRelay = captureSource;
         if (pixelRelay is { HasOverlayControl: true } relay)
         {
             var bounds = gameVisible ? relay.GetOverlayBounds(gameHandle, area) : null;
@@ -888,22 +848,28 @@ internal sealed partial class MainWindow : Form
     {
         if (closed) return;
         var active = models.SelectedItem as ModelOption;
-        engineStatus.Text = refreshing ? T("Поиск локального AI-движка…", "Checking the local AI engine…")
-            : !modelsReady ? T("Локальный AI недоступен", "Local AI unavailable")
-            : active is null ? T("Ожидает выбора модели", "Waiting for a model")
-            : $"Ollama · {active.DisplayName}";
+        engineDot.ForeColor = refreshing ? Theme.Gold : modelsReady ? Theme.Online : Theme.Inactive;
+        engineStatus.Text = refreshing ? T("Подключаемся…", "Connecting…")
+            : !modelsReady ? T("Не подключена", "Not connected")
+            : active is null ? T("Выберите модель", "Choose a model")
+            : active.DisplayName;
         translateButton.Enabled = translationRequest is null && modelsReady && active is not null &&
             !string.IsNullOrWhiteSpace(sourceText.Text) && sourceText.TextLength <= OllamaTranslator.MaxTextLength;
         sourceText.ReadOnly = translationRequest is not null;
         languages.Enabled = translationRequest is null;
+        translateButton.Visible = translationRequest is null;
         cancelTranslationButton.Visible = translationRequest is not null;
         copyButton.Enabled = translationRequest is null && !string.IsNullOrWhiteSpace(resultText.Text);
-        var addonControlsOverlay = captureSource?.Provider is PixelRelayCapture { HasOverlayControl: true };
+        var addonControlsOverlay = captureSource is { HasOverlayControl: true };
         overlayButton.Enabled = placeOverlay.Enabled = !addonControlsOverlay;
         overlayButton.Text = addonControlsOverlay ? T("Оверлей в аддоне", "Overlay in addon")
             : manualOverlayEnabled ? T("Выключить оверлей", "Disable overlay") : T("Включить оверлей", "Enable overlay");
         UpdateModelControls(active);
-        stopCaptureButton.Enabled = captureSource is not null;
+        var capturing = captureSource is not null;
+        captureToggleButton.Text = capturing ? T("Выключить захват", "Turn off capture") : T("Включить захват", "Turn on capture");
+        captureToggleButton.SetPrimary(!capturing);
+        capturePowerStatus.Text = capturing ? T("Захват включён", "Capture is on") : T("Захват выключен", "Capture is off");
+        capturePowerStatus.ForeColor = capturing ? Theme.Online : Theme.Muted;
         autoTranslate.Enabled = modelsReady && active is not null;
         useMessageButton.Enabled = translationRequest is null && messages.SelectedMessage is not null;
         exportHistoryButton.Enabled = !exporting && messages.CapturedCount > 0;
@@ -939,44 +905,31 @@ internal sealed partial class MainWindow : Form
         {
             mark.Dispose();
             titleFont.Dispose();
+            brandFont.Dispose();
+            sectionFont.Dispose();
             bodyFont.Dispose();
         }
     }
 
     private static Panel Page(params (Control Control, float? Percent)[] rows)
     {
-        var grid = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = rows.Length, ColumnCount = 1 };
-        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        for (var index = 0; index < rows.Length; index++)
-        {
-            var row = rows[index];
-            grid.RowStyles.Add(row.Percent is float percent ? new RowStyle(SizeType.Percent, percent) : new RowStyle(SizeType.AutoSize));
-            grid.Controls.Add(row.Control, 0, index);
-        }
-        var panel = new Panel { Dock = DockStyle.Fill, Padding = new Padding(0, 12, 0, 0) };
-        panel.Controls.Add(grid);
+        var panel = new Panel { Dock = DockStyle.Fill, Padding = new Padding(0, 8, 0, 0) };
+        panel.Controls.Add(Stack(Padding.Empty, rows));
         return panel;
     }
 
     private static FlowLayoutPanel Row(params Control[] items)
     {
-        var row = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = false, Margin = new Padding(0, 3, 0, 3) };
+        var row = new FlowLayoutPanel
+        {
+            AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill,
+            WrapContents = false, Margin = new Padding(0, 3, 0, 8)
+        };
         row.Controls.AddRange(items);
         return row;
     }
 
-    private static Button Action(string text, bool primary = false)
-    {
-        var action = new Button
-        {
-            Text = text, AutoSize = true, MinimumSize = new Size(0, 32), TextAlign = ContentAlignment.MiddleCenter,
-            Padding = new Padding(9, 0, 9, 0), FlatStyle = FlatStyle.Flat,
-            ForeColor = primary ? Theme.Background : Theme.Foreground,
-            BackColor = primary ? Theme.Gold : Theme.Panel, UseVisualStyleBackColor = false
-        };
-        action.FlatAppearance.BorderColor = primary ? Theme.Gold : Theme.Border;
-        return action;
-    }
+    private static Button Action(string text, bool primary = false) => new CompanionButton(text, primary);
 
     private static Label Caption(string text) => new() { Text = text, AutoSize = true, ForeColor = Theme.Muted };
 
@@ -984,14 +937,10 @@ internal sealed partial class MainWindow : Form
     {
         Dock = DockStyle.Fill, Multiline = true, ReadOnly = readOnly, WordWrap = true,
         ScrollBars = ScrollBars.Vertical, BackColor = Theme.Panel, ForeColor = Theme.Foreground,
-        BorderStyle = BorderStyle.FixedSingle
+        BorderStyle = BorderStyle.None
     };
 
-    private static ComboBox Combo() => new()
-    {
-        DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, Width = 165,
-        BackColor = Theme.Panel, ForeColor = Theme.Foreground
-    };
+    private static CompanionComboBox Combo() => new();
 
     private static bool IsServiceError(Exception error) =>
         error is HttpRequestException or JsonException or InvalidDataException or IOException or OperationCanceledException;
@@ -1018,5 +967,4 @@ internal sealed partial class MainWindow : Form
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool UnregisterHotKey(nint window, int id);
 
-    private sealed record CaptureSource(string Name, IChatCapture Provider);
 }
