@@ -1,6 +1,6 @@
 namespace RuneLingo.Core;
 
-public sealed class TranslationQueue(ITranslator translator)
+public sealed class TranslationQueue(ITranslator translator, Func<int>? glossaryRevision = null)
 {
     private const int AutomaticLimit = 32;
     private const int CacheLimit = 512;
@@ -16,7 +16,7 @@ public sealed class TranslationQueue(ITranslator translator)
     public async Task<string> TranslateAsync(string text, string language, string model, bool priority, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        var request = new Request(text, language, model);
+        var request = new Request(text, language, model, glossaryRevision?.Invoke() ?? 0);
         var job = new Job(request, priority, token);
         using var registration = token.Register(() => job.Result.TrySetCanceled(token));
         lock (gate)
@@ -126,7 +126,7 @@ public sealed class TranslationQueue(ITranslator translator)
         }
     }
 
-    private sealed record Request(string Text, string Language, string Model);
+    private sealed record Request(string Text, string Language, string Model, int GlossaryRevision);
 
     private sealed record Job(Request Request, bool Priority, CancellationToken Token)
     {

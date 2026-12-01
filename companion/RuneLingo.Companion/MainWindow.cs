@@ -85,7 +85,8 @@ internal sealed partial class MainWindow : Form
     public MainWindow(OllamaTranslator ollama)
     {
         this.ollama = ollama;
-        translationQueue = new TranslationQueue(ollama);
+        translationQueue = new TranslationQueue(ollama, () => ollama.Glossary.Revision);
+        LoadGlossary();
         Text = "RuneLingo";
         Icon = mark;
         StartPosition = FormStartPosition.CenterScreen;
@@ -100,11 +101,13 @@ internal sealed partial class MainWindow : Form
         translationView = BuildTranslator();
         modelView = BuildModels();
         captureView = BuildCapture();
-        views.Controls.AddRange([translationView, modelView, captureView]);
+        glossaryView = BuildGlossary();
+        views.Controls.AddRange([translationView, modelView, captureView, glossaryView]);
         translateNav.Click += (_, _) => ShowView(translationView);
         modelsNav.Click += (_, _) => ShowView(modelView);
         captureNav.Click += (_, _) => ShowView(captureView);
-        var nav = Row(translateNav, modelsNav, captureNav);
+        glossaryNav.Click += (_, _) => ShowView(glossaryView);
+        var nav = Row(translateNav, modelsNav, captureNav, glossaryNav);
         nav.Dock = DockStyle.Top;
         var header = BuildHeader();
         Controls.Add(views);
@@ -223,6 +226,7 @@ internal sealed partial class MainWindow : Form
         translateNav.ForeColor = ReferenceEquals(target, translationView) ? Theme.Gold : Theme.Foreground;
         modelsNav.ForeColor = ReferenceEquals(target, modelView) ? Theme.Gold : Theme.Foreground;
         captureNav.ForeColor = ReferenceEquals(target, captureView) ? Theme.Gold : Theme.Foreground;
+        glossaryNav.ForeColor = ReferenceEquals(target, glossaryView) ? Theme.Gold : Theme.Foreground;
     }
 
     private async Task TranslateAsync()
@@ -401,7 +405,7 @@ internal sealed partial class MainWindow : Form
         {
             var message = batch[index];
             if (message.Channel == "Test" || message.Text.Length > OllamaTranslator.MaxTextLength ||
-                ChatLanguage.CanSkipTranslation(message.Text, language))
+                ollama.CanSkipTranslation(message.Text, language))
                 continue;
             messages.SetTranslationStatus(firstRow + index, T("Ожидает перевода…", "Waiting for translation…"));
             _ = TranslateCapturedAsync(firstRow + index, message.Text, language, model.Model.Name, session.Token);

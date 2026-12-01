@@ -1,0 +1,73 @@
+# id|en|ru|de|fr|es|pt|it|pl|uk|zh-Hans|ko|ja
+# ! marks forms that can be substituted in a sentence. Each cell starts with the preferred output; alternatives follow.
+lfg!|looking for a group;LFG;looking for group|ищу группу;лфг|suche Gruppe|cherche groupe|busco grupo|procurando grupo|cerco gruppo|szukam grupy|шукаю групу|求组|파티 구함|グループ希望
+lfm|looking for more;LFM|ищем игроков;лфм|suchen Mitspieler|cherche des joueurs|buscamos más|procuramos mais jogadores|cerchiamo altri giocatori|szukamy graczy|шукаємо гравців|来人|파티원 모집|メンバー募集
+lf1m|need one more;LF1M|нужен ещё один игрок;лф1м|suchen noch einen Spieler|il manque une personne|falta uno|falta mais um|manca una persona|brakuje jednej osoby|потрібен ще один гравець|来一个|한 명 더 필요|あと一人
+wtb!|want to buy;WTB|куплю;ВТБ|kaufe;suche zu kaufen|j’achète|compro|compro|compro|kupię|куплю|收购|삽니다|買います
+wts!|want to sell;WTS|продам;ВТС|verkaufe|je vends|vendo|vendo|vendo|sprzedam|продам|出售|팝니다|売ります
+wtt!|want to trade;WTT|обменяю|tausche|j’échange|cambio|troco|scambio|wymienię|обміняю|交换|교환합니다|交換します
+pst!|whisper me;PST;please send tell|пиши в личку|flüster mich an|envoie-moi un MP|mándame un susurro|me manda um sussurro|scrivimi in privato|napisz na priv|напиши в приват|密我|귓 주세요|ウィスパーください
+oom!|out of mana;OOM|нет маны;закончилась мана;оом|kein Mana mehr;kein Mana;Mana leer|plus de mana|sin maná|sem mana|senza mana|nie mam many|немає мани|没蓝;空蓝|마나 없음|マナ切れ
+afk!|away from keyboard;AFK|отошёл;афк|kurz weg|absent du clavier|ausente|ausente|assente|odszedłem od klawiatury|відійшов;афк|暂离|자리 비움|離席
+brb!|be right back;BRB|скоро вернусь;щас вернусь|bin gleich zurück;BGZ|je reviens|ahora vuelvo|já volto|torno subito|zaraz wracam|скоро повернуся|马上回来|곧 돌아옴|すぐ戻る
+ty!|thanks;TY;thx;thank you|спасибо;спс|danke|merci|gracias|obrigado;valeu|grazie|dzięki|дякую;дяк|谢谢|감사합니다|ありがとう
+grats!|congrats;grats;gz;gratz|поздравляю;поздр;гц|Glückwunsch;gw|félicitations|felicidades;enhorabuena|parabéns|complimenti|gratulacje;graty|вітаю|恭喜|축하해요|おめでとう
+gg!|good game;GG|хорошая игра;гг|gutes Spiel|bien joué|buena partida|bom jogo|bella partita|dobra gra|гарна гра|打得好|좋은 경기|いい試合
+healer|healer;healers;heal|хил;хилер;лекарь;хила;хилов;хилы;хилом|Heiler;Heilung|soigneur;soigneuse|sanador;sanadora|curador;cura|guaritore;curatore|healer;uzdrowiciel|хіл;хілер;цілитель|治疗;奶妈;奶|힐러;치유 담당|ヒーラー;回復役
+tank|tank;tanks|танк;танка;танков;танки|Tank;Tanks|tank|tanque|tanque;tank|tank|tank|танк|坦克|탱커;방어 담당|タンク
+dd|DPS;damage dealer;DD|ДД;ддшник;дамагер|DD;Schadensausteiler|DPS|DPS|DPS|assaltatore;DPS|DPS;zadający obrażenia|ДД;дамагер|输出;伤害输出|딜러;공격 담당|DPS;火力役
+melee|melee;melee DPS;MDPS|мили;милик;мили дд;ближник|Nahkämpfer;Melee|CaC;corps à corps|melé;cuerpo a cuerpo|corpo a corpo|mischia|walka wręcz|мілі;ближній бій|近战;近战DPS|근딜;근접 딜러|近接;近接DPS
+ranged|ranged;ranged DPS;RDPS|рдд;рендж;дальний бой|Fernkämpfer;Range;Ranged DD|distant;DPS distance|a distancia;DPS a distancia|à distância|a distanza|dystansowy DPS|рдд;дальній бій|远程;远程DPS|원딜;원거리 딜러|遠隔;遠隔DPS
+mt|main tank;MT|мейн танк;МТ|Haupttank|tank principal|tanque principal|tanque principal|tank principale|główny tank|основний танк|主坦|메인 탱커|メインタンク
+ot|off-tank;offtank;OT|оффтанк;оффтанкать|Offtank|tank secondaire|tanque secundario|tanque secundário|tank secondario|offtank|оффтанк|副坦|서브 탱커|オフタンク
+dungeon|dungeon;dungeons;instance|подземелье;данж;инст;инста;данжи;инсты|Instanz;Dungeon|donjon;donjons|mazmorra;mazmorras|masmorra;masmorras|spedizione;dungeon|instancja;lochy|підземелля;данж|副本|던전;인던|ダンジョン
+raid|raid;raids|рейд;рейды|Schlachtzug;Raid|raid|banda;raid|raide;raid|incursione;raid|rajd;raid|рейд|团本;团队副本|공격대;레이드|レイド
+guild|guild;guilds|гильдия;гильда;ги|Gilde|guilde|hermandad|guilda|gilda|gildia|гільдія|公会|길드|ギルド
+raid-leader|raid leader;RL|РЛ;рейдлидер;рейд-лидер|Schlachtzugsleiter;Raidlead|chef de raid|líder de banda|líder do raide|capoincursione|lider rajdu|лідер рейду;РЛ|团长|공대장|レイドリーダー
+pug|pick-up group;pickup group;PUG;pugs|пуг;пуги;рандомная группа;пугами|Zufallsgruppe;Randomgruppe|groupe improvisé|grupo aleatorio|grupo aleatório|gruppo casuale|losowa grupa|випадкова група;пуг|野团|막공|野良
+invite|invite;inv;inv me;invite me|инвайт;инв;инвайтни;пригласи|einladen;Einladung|invite-moi|invítame|me convida|invitami|zaproś mnie|запроси;інвайт|组我|초대 주세요|招待して
+summon|summon;summ;summoning|призвать;призыв;суммон;суммонить;суммоньте|beschwören;Beschwörung|invoquer;invocation|invocar|evocar|evocare|przywołać|прикликати;сумон|拉人;集合石|소환|召喚
+pull|pull;pulling;pulled|пулить;пул;пуль;пулл;пуллинг;спулил;спулили;начать бой|pullen;Pull|pull;engager|pulear;pull|puxar;pull|pullare;pull|pullować|пулити;пул|开怪|풀링|プル
+aggro|aggro;threat;aggroed|агро;агр;угроза;сагрить;сагрил|Aggro;Bedrohung|aggro;menace|agro;amenaza|aggro;ameaça|aggro;minaccia|aggro;zagrożenie|агро;загроза|仇恨|어그로;위협 수준|ヘイト;脅威
+wipe|wipe;wiped;wiping|вайп;вайпнулись;вайпнуть;вайпнулся|Wipe|wipe|wipe;wipear|wipe;wipar|wipe;wipare|wipe|вайп;вайпнулися|团灭;灭团|전멸|全滅
+cc|crowd control;CC|контроль;контролить;законтролить;кк|Gegnerkontrolle;CC|contrôle de foule;contrôle;CC|control de masas;CC|controle de grupo;CC|controllo delle creature;CC|kontrola tłumu;CC|контроль;КК|控场;控制|군중 제어;메즈|クラウドコントロール;CC
+kick|interrupt;kick;interrupts;interrupted|сбить каст;сбей каст;кикнуть каст;кик каст;интеррапт|unterbrechen;kicken|interrompre;kick|interrumpir;cortar casteo|interromper;cortar|interrompere|przerwać czar|збити каст;перервати|打断|차단|詠唱妨害
+adds|adds;add|адды;адд;ады;треш добавился|Adds|adds|adds|adds|add|addy|адди|小怪|쫄|増援;雑魚
+trash|trash;trash mobs|треш;трэш;треш-мобы|Trashmobs;Trash|trash mobs|enemigos menores|mobs comuns|trash mob|trash|треш|小怪群|잡몹|雑魚敵
+pack|pack;pack of mobs|пак;паки;пачка мобов|Mobgruppe;Pack|pack de mobs|grupo de mobs|grupo de mobs|gruppo di mob|grupa mobów|пак;група мобів|一波怪|몹 무리|敵の集団
+res|resurrect;res;rez;ress;resurrection|реснуть;рес;ресс;ресни;ресается;воскресить|wiederbeleben;rezzen|ressusciter;rez;rez moi|resucitar;resu|ressuscitar;ress|resuscitare;rezzare|wskrzesić;rez|реснути;рес;воскресити|复活|부활|蘇生
+buff|buff;buffs|баф;бафф;бафы;бафнуть;баффнуть;бафни;баффы|Buff|buff|beneficio;buff|bônus;buff|potenziamento;buff|buff;wzmocnienie|баф;бафнути|增益|강화 효과;버프|バフ
+debuff|debuff;debuffs|дебаф;дебафф;дебафы|Debuff|debuff|perjuicio;debuff|penalidade;debuff|penalità;debuff|debuff|дебаф;дебафнути|减益|약화 효과;디버프|デバフ
+dispel|dispel;dispel magic;cleanse|диспел;диспелить;сними дебаф;рассеять|bannen;Dispell|dissiper;dispel|disipar|dissipar|dissipare|rozproszyć|диспел;розвіяти|驱散|해제|解除
+cd|cooldown;cooldowns;CD;CDs|кд;кулдаун;откат|Abklingzeit;CD|temps de recharge;CD|tiempo de reutilización;CD|tempo de recarga;CD|tempo di recupero;CD|czas odnowienia;CD|кд;відкат|冷却|재사용 대기시간;쿨|クールダウン;CD
+gcd|global cooldown;GCD|гкд;глобальный кулдаун|globale Abklingzeit;GCD|temps de recharge global;GCD|tiempo de reutilización global;GCD|recarga global;GCD|tempo di recupero globale;GCD|globalny czas odnowienia;GCD|глобальний відкат;гкд|公共冷却|전역 재사용 대기시간|グローバルクールダウン
+aoe|area damage;AoE;area of effect|аое;аоешка;урон по площади|Flächenschaden;AoE|dégâts de zone;AoE|daño de área;AoE|dano em área;AoE|danno ad area;AoE|obrażenia obszarowe;AoE|аое;шкода по площі|范围伤害|광역 피해|範囲攻撃
+dot|damage over time;DoT;DoTs|дот;доты;периодический урон|Schaden über Zeit;DoT|dégâts sur la durée;DoT|daño en el tiempo;DoT|dano ao longo do tempo;DoT|danno periodico;DoT|obrażenia okresowe;DoT|дот;періодична шкода|持续伤害|지속 피해|継続ダメージ
+hot|heal over time;HoT;HoTs|хот;хоты;периодическое исцеление|Heilung über Zeit;HoT|soin sur la durée;HoT|sanación en el tiempo;HoT|cura ao longo do tempo;HoT|cura periodica;HoT|leczenie okresowe;HoT|хот;періодичне зцілення|持续治疗|지속 치유|継続回復
+kite|kite;kiting|кайтить;кайт;кайтинг;водить моба|kiten|kiter|kitear|kitar|kitare|kajtować;kitowanie|кайтити;кайт|风筝|카이팅|カイト
+stack|stack up;group up;stack on me|соберитесь вместе;встаньте вместе;стакнитесь|sammeln;zusammenstehen|regroupez-vous|agrupaos|juntem-se|raggruppatevi|zgrupujcie się|зійдіться разом|集合;抱团|모이세요|集合して
+spread|spread out|рассредоточьтесь;разойдитесь|verteilt euch|dispersez-vous|separaos|espalhem-se|sparpagliatevi|rozproszcie się|розійдіться|分散|산개|散開して
+los|line of sight;LoS|прямая видимость;лос;ЛоС|Sichtlinie;LoS|ligne de vue;LoS|línea de visión;LoS|linha de visão;LoS|linea di vista;LoS|linia wzroku;LoS|лінія видимості;лос|视线|시야|視線
+patrol|patrol;pat|патруль;патр|Patrouille|patrouille|patrulla|patrulha|pattuglia|patrol|патруль|巡逻怪|순찰|巡回
+gank|gank;ganked;ganking|ганк;ганкать;ганкнуть;заганкали|ganken|gank|gankear|gankar|gankare|gankować|ганк;ганкати|抓人|갱킹|ガンク
+farm|farm;farming;grind;grinding|фармить;фарм;гринд;гриндить|farmen;grinden|farmer;farm|farmear;farmeo|farmar;farm|farmare|farmić|фармити;фарм;гринд|刷怪|파밍|ファーム
+loot|loot;drop;drops|лут;дроп;добыча|Beute;Loot|butin;loot|botín;looteo|saque;loot|bottino;loot|łup;loot|лут;здобич|掉落;战利品|전리품;루팅|戦利品;ドロップ
+roll|roll;roll for loot|ролл;рольнуть;роллить;бросок костей|würfeln|lancer les dés;rand|tirar dados|rolar os dados|tirare i dadi|rzut kością|рол;кидок кубика|掷骰子|주사위 굴리기|ダイスを振る
+bis|best in slot;BiS|бис;лучшее в слот|Best-in-Slot;BiS|meilleur objet pour l’emplacement;BiS|mejor objeto de ranura;BiS|melhor item do slot;BiS|miglior oggetto per lo slot;BiS|najlepszy przedmiot w slocie;BiS|біс|毕业装|최고 장비;비스|最適装備
+ilvl|item level;ilvl;iLvl|уровень предметов;илвл;итемлвл;ил|Gegenstandsstufe;GS;ilvl|niveau d’objet;ilvl|nivel de objeto;ilvl|nível de item;ilvl|livello oggetto;ilvl|poziom przedmiotu;ilvl|рівень предметів;ілвл|装等;物品等级|아이템 레벨;템렙|アイテムレベル
+gear-score|gear score;gearscore;GS|гирскор;гс|Gearscore|Gearscore|Gearscore|Gearscore|Gearscore|Gearscore|гірскор|装备评分|장비 점수|ギアスコア
+mats|materials;mats;crafting mats|материалы;маты;реги;реагенты|Materialien;Mats|composants;mats|materiales;mats|materiais;mats|materiali;mats|materiały;mats|матеріали;мати;реагенти|材料|재료|素材
+quest|quest;quests|квест;кв;квесты|Quest|quête|misión|missão|missione|zadanie;quest|квест;завдання|任务|퀘스트|クエスト
+rep|reputation;rep|репутация;репа;репу|Ruf|réputation|reputación|reputação|reputazione|reputacja|репутація;репа|声望|평판|評判
+alt|alt;alts|альт;твинк;твин|Twink;Nebencharakter|reroll;personnage secondaire|alter;personaje secundario|alt;personagem secundário|alt;personaggio secondario|alt|альт;твінк|小号|부캐|サブキャラ
+main|main character;my main|основной персонаж;мейн|Hauptcharakter;Main|personnage principal|personaje principal|personagem principal|personaggio principale|główna postać|основний персонаж;мейн|大号|본캐|メインキャラ
+hearth|hearthstone;hearth back;HS|камень возвращения;камень возврата;хс;хснуться|Ruhestein|pierre de foyer|piedra de hogar|pedra de regresso|pietra del ritorno|kamień powrotu|камінь повернення|炉石|귀환석|ハースストーン
+world-buff|world buff;world buffs;wbuff|ворлдбаф;мировой баф;ворлдбафф;мировые бафы|Weltbuff|buff mondial|beneficio de mundo|bônus mundial|potenziamento del mondo|światowy buff|світовий баф|世界BUFF;世界增益|월드 버프|ワールドバフ
+full|group is full;full|группа собрана;фулл;фул|Gruppe voll|groupe complet|grupo lleno|grupo cheio|gruppo pieno|pełna grupa|група зібрана|满了|파티 가득 참|満員
+pvp|PvP;player versus player|ПвП;пвпшить|PvP|JcJ;PvP|JcJ;PvP|JxJ;PvP|PvP|PvP|ПвП|玩家对战|플레이어 간 전투;PvP|対人戦;PvP
+pve|PvE;player versus environment|ПвЕ;пве|PvE|JcE;PvE|JcE;PvE|JxA;PvE|PvE|PvE|ПвЕ|玩家对环境|PvE|PvE
+bg|battleground;BG;BGs|поле боя;бг;батлграунд|Schlachtfeld;BG|champ de bataille;CdB|campo de batalla;CdB|campo de batalha|campo di battaglia|pole bitwy|поле бою;бг|战场|전장|戦場
+ready|ready check|проверка готовности;реди чек;редичек|Bereitschaftscheck|appel de préparation|comprobación de estado|verificação de prontidão|controllo di prontezza|sprawdzenie gotowości|перевірка готовності|就位确认|준비 확인|レディチェック
+bloodlust|Bloodlust;heroism;lust|Жажда крови;гера;бл;бладласт;героизм|Kampfrausch;Heldentum|Furie sanguinaire;Héroïsme|Ansia de sangre;Heroísmo|Sede de Sangue;Heroísmo|Brama di Sangue;Eroismo|Bloodlust;Heroism|Жага крові;героїзм;бл|嗜血;英勇|피의 욕망;영웅심|ブラッドラスト;ヒロイズム
+deadmines|Deadmines;VC|Мёртвые копи;Мертвые копи;мертвые копи;копи|Todesminen|Mortemines|Minas de la Muerte|Minas Mortas|Miniere della Morte|Deadmines|Мертві копальні|死亡矿井|죽음의 폐광|デッドマイン
+brd|Blackrock Depths;BRD|Глубины Чёрной горы;Глубины Черной горы;БРД;ГЧГ|Schwarzfelstiefen|Profondeurs de Rochenoire|Profundidades de Roca Negra|Abismo Rocha Negra|Sotterranei di Roccianera|Blackrock Depths|Глибини Чорної гори|黑石深渊|검은바위 나락|ブラックロック・デプス

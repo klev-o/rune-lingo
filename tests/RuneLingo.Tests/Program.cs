@@ -44,6 +44,7 @@ var tests = new (string Name, Func<Task> Run)[]
     ("Pixel Relay RGB decoding, integrity and multilingual fragment assembly", TestPixelRelayAsync),
     ("Translation queue preemption, bounded background work, cancellation and cache", TestTranslationQueueAsync),
     ("Ollama request and format preservation over simulated HTTP", TestTranslationAsync),
+    ("Multilingual glossary, custom terms and cache revision", TestGlossaryAsync),
     ("Automatic source language and preserving chat in the target language", TestLanguageSelectionAsync),
     ("WoW named item colors and visible link labels", TestWowMarkupAsync),
     ("Ollama model listing, cloud exclusion and pull progress", TestModelsAsync),
@@ -345,9 +346,8 @@ static async Task TestTranslationAsync()
         requests.Add(text);
         var translated = text switch
         {
-            "WTB RLTERM0END, проверка" when dropMarker => "Куплю, проверка",
-            "WTB RLTERM0END, проверка" => "Куплю RLTERM0END, проверка",
-            "WTB" => "Куплю",
+            "RLGLOSS0END RLTERM0END, проверка" when dropMarker => "RLGLOSS0END, проверка",
+            "RLGLOSS0END RLTERM0END, проверка" => "RLGLOSS0END RLTERM0END, проверка",
             ", проверка" => ", проверка",
             "this?" => "это?",
             _ => throw new InvalidOperationException($"Unexpected model input: {text}")
@@ -356,14 +356,14 @@ static async Task TestTranslationAsync()
     }));
     var ollama = new OllamaTranslator(http);
     var result = await ollama.TranslateAsync($"WTB {item}, проверка", "Russian", "qwen3:4b-instruct", default);
-    Require(result == $"Куплю {item}, проверка", "Exact markup restored");
-    Require(requests.SequenceEqual(["WTB RLTERM0END, проверка"]), "Translate around the item in context");
+    Require(result == $"куплю {item}, проверка", "Exact markup and glossary value restored");
+    Require(requests.SequenceEqual(["RLGLOSS0END RLTERM0END, проверка"]), "Translate around the item in context");
 
     requests.Clear();
     dropMarker = true;
     result = await ollama.TranslateAsync($"WTB {item}, проверка", "Russian", "qwen3:4b-instruct", default);
-    Require(result == $"Куплю {item}, проверка", "Fallback preserves the exact game link and spacing");
-    Require(requests.SequenceEqual(["WTB RLTERM0END, проверка", "WTB", ", проверка"]), "Retry only ordinary text");
+    Require(result == $"куплю {item}, проверка", "Fallback preserves the exact game link and spacing");
+    Require(requests.SequenceEqual(["RLGLOSS0END RLTERM0END, проверка", ", проверка"]), "Translate the abbreviation locally during the markup retry");
 
     requests.Clear();
     result = await ollama.TranslateAsync($"{bow} this?", "Russian", "qwen3:4b-instruct", default);
@@ -373,6 +373,74 @@ static async Task TestTranslationAsync()
     requests.Clear();
     result = await ollama.TranslateAsync($"{bow}?", "Russian", "qwen3:4b-instruct", default);
     Require(result == $"{bow}?" && requests.Count == 0, "Link and punctuation need no model generation");
+}
+
+static async Task TestGlossaryAsync()
+{
+    var requests = new List<string>();
+    var dropMarker = false;
+    using var http = new HttpClient(new TestHttp(async (request, token) =>
+    {
+        if (request.RequestUri?.AbsolutePath == "/api/show")
+            return Response(new { capabilities = new[] { "completion" } });
+        var body = await request.Content!.ReadFromJsonAsync<JsonElement>(cancellationToken: token);
+        var messages = body.GetProperty("messages");
+        var instruction = messages[0].GetProperty("content").GetString()!;
+        using var source = JsonDocument.Parse(messages[1].GetProperty("content").GetString()!);
+        var text = source.RootElement.GetProperty("text").GetString()!;
+        requests.Add(text);
+        string translated;
+        if (text == "Don't pull yet")
+        {
+            Require(instruction.Contains("pull = пулить"), "Give the model matching contextual hints");
+            Require(!instruction.Contains("Deadmines ="), "Omit terms unrelated to the current chat");
+            translated = "Пока не пуль";
+        }
+        else if (text == "RLGLOSS0END the recipe")
+            translated = dropMarker ? "рецепт" : "RLGLOSS0END рецепт";
+        else if (text == "WTB the recipe")
+        {
+            Require(instruction.Contains("WTB = куплю"), "Retain the glossary when retrying without markers");
+            translated = "куплю рецепт";
+        }
+        else if (text == "prewtbpost and frobnicate")
+        {
+            Require(!instruction.Contains("WTB =") && !instruction.Contains("куплю"), "Whole-word boundaries");
+            translated = "перевод по смыслу";
+        }
+        else
+            throw new InvalidOperationException($"Unexpected model input: {text}");
+        return Response(new { done = true, message = new { content = JsonSerializer.Serialize(new
+        {
+            alreadyInTargetLanguage = false, translation = translated
+        }) } });
+    }));
+    var ollama = new OllamaTranslator(http);
+    const string model = OllamaTranslator.RecommendedModel;
+    Require(WowGlossary.Default.Entries.Count == 71 && WowGlossary.Default.Entries.All(entry => entry.Forms.Count == 12),
+        "Embedded game glossary covers all Companion languages");
+    foreach (var (text, target, expected) in new[]
+    {
+        (" wTb! ", "Russian", "куплю!"), ("ХИЛ", "English", "healer"),
+        ("CaC", "Russian", "мили"), ("Heiler", "Russian", "хил"), ("mazmorra", "Russian", "подземелье"),
+        ("灭团", "Russian", "вайп"), ("全滅", "Russian", "вайп"), ("дякую", "English", "thanks"),
+        ("Данж!", "Russian", "Данж!"), ("спасибо!", "Ukrainian", "дякую!")
+    })
+        Require(await ollama.TranslateAsync(text, target, model, default) == expected, $"Glossary {text} to {target}");
+    Require(requests.Count == 0, "Standalone known expressions use the local dictionary only");
+    Require(await ollama.TranslateAsync("Don't pull yet", "Russian", model, default) == "Пока не пуль", "Contextual term");
+    Require(await ollama.TranslateAsync("prewtbpost and frobnicate", "Russian", model, default) == "перевод по смыслу", "Unknown phrasing");
+    Require(await ollama.TranslateAsync("WTB the recipe", "Russian", model, default) == "куплю рецепт", "Exact glossary term in a sentence");
+    dropMarker = true;
+    Require(await ollama.TranslateAsync("WTB the recipe", "Russian", model, default) == "куплю рецепт", "Fallback when a model drops a marker");
+    Require(requests.TakeLast(2).SequenceEqual(["RLGLOSS0END the recipe", "WTB the recipe"]), "One retry when markers are missing");
+
+    var queue = new TranslationQueue(ollama, () => ollama.Glossary.Revision);
+    Require(await queue.TranslateAsync("LFM", "Russian", model, true, default) == "ищем игроков", "Cache built-in output");
+    var lfm = WowGlossary.Default.Entries.Single(entry => entry.Id == "lfm");
+    var forms = new Dictionary<string, GlossaryForm>(lfm.Forms) { ["ru"] = new("добираем в группу", ["лфм"]) };
+    ollama.Glossary = new WowGlossary(WowGlossary.Default.Entries.Select(entry => entry.Id == lfm.Id ? entry with { Forms = forms } : entry), 1);
+    Require(await queue.TranslateAsync("LFM", "Russian", model, true, default) == "добираем в группу", "Saved custom preference replaces a cached translation");
 }
 
 static async Task TestLanguageSelectionAsync()
@@ -396,7 +464,6 @@ static async Task TestLanguageSelectionAsync()
             ("v sredu reset", "Russian") => "в среду сброс",
             ("привет", "Ukrainian") when sourceHint == "ru" => "привіт",
             ("Привет!", "Ukrainian") when sourceHint == "ru" => "Привіт!",
-            ("спасибо", "Ukrainian") when sourceHint == "ru" => "дякую",
             ("привіт", "Russian") when sourceHint == "uk" => "привет",
             ("Hello", "Ukrainian") when sourceHint == "en" => "Привіт",
             ("this?", "Russian") => "это?",
@@ -440,7 +507,7 @@ static async Task TestLanguageSelectionAsync()
         ($"{bow} this?", "Russian", $"{bow} это?")
     })
         Require(await ollama.TranslateAsync(text, target, "test", default) == expected, "Use the target language without a separate detection request");
-    Require(requests == 20, "One generation per ambiguous or foreign message");
+    Require(requests == 18, "One generation per ambiguous or foreign message outside the glossary");
     if (OperatingSystem.IsWindows())
     {
         foreach (var (text, target) in new[]
@@ -511,8 +578,13 @@ static async Task TestSpecializedModelsAsync()
             var messages = body.GetProperty("messages");
             var prompt = messages[0].GetProperty("content").GetString()!;
             Require(messages.GetArrayLength() == 1 && messages[0].GetProperty("role").GetString() == "user", "One user prompt for TranslateGemma");
-            Require(prompt.Contains("Russian (ru) to Ukrainian (uk)") && prompt.EndsWith("\n\n\nПривет!"), "Use detected source and target tags");
             Require(!body.TryGetProperty("format", out _), "Receive a plain translation");
+            if (prompt.EndsWith("\n\n\nПривет, хил!"))
+            {
+                Require(prompt.Contains("хил = хіл"), "TranslateGemma sees relevant glossary hints");
+                return Response(new { done = true, message = new { content = "Привіт, хіл!" } });
+            }
+            Require(prompt.Contains("Russian (ru) to Ukrainian (uk)") && prompt.EndsWith("\n\n\nПривет!"), "Use detected source and target tags");
             return Response(new { done = true, message = new { content = "Привіт!" } });
         }
 
@@ -522,18 +594,20 @@ static async Task TestSpecializedModelsAsync()
             ? hyPrompt.StartsWith("<｜hy_begin▁of▁sentence｜><｜hy_User｜>") && hyPrompt.EndsWith("<｜hy_Assistant｜>")
             : hyPrompt.StartsWith("<|startoftext|>") && hyPrompt.EndsWith("<|extra_0|>");
         Require(correctTemplate, "Use the template specific to each Hy-MT3 model");
-        Require(hyPrompt.Contains("into Russian") && hyPrompt.Contains("WTB = куплю") &&
-            hyPrompt.Contains("WTB RLTERM0END, проверка"), "Target language, WoW glossary and protected link");
-        return Response(new { done = true, response = "Куплю RLTERM0END, проверка" });
+        Require(hyPrompt.Contains("into Russian") && hyPrompt.Contains("RLGLOSS0END stands for куплю") &&
+            hyPrompt.Contains("RLGLOSS0END RLTERM0END, проверка"), "Target language, WoW glossary and protected link");
+        return Response(new { done = true, response = "RLGLOSS0END RLTERM0END, проверка" });
     }));
     var ollama = new OllamaTranslator(http);
     foreach (var model in new[] { OllamaModelName.HyMtSmall, OllamaModelName.HyMtLarge })
-        Require(await ollama.TranslateAsync($"WTB {item}, проверка", "Russian", model, default) == $"Куплю {item}, проверка",
+        Require(await ollama.TranslateAsync($"WTB {item}, проверка", "Russian", model, default) == $"куплю {item}, проверка",
             "Restore an exact game link after Hy-MT3");
     Require(await ollama.TranslateAsync("Привет!", "Ukrainian", OllamaModelName.TranslateGemma, default) == "Привіт!",
         "TranslateGemma returns plain text");
+    Require(await ollama.TranslateAsync("Привет, хил!", "Ukrainian", OllamaModelName.TranslateGemma, default) == "Привіт, хіл!",
+        "TranslateGemma applies hints in a full sentence");
     Require(await ollama.TranslateAsync("Привіт!", "Ukrainian", OllamaModelName.TranslateGemma, default) == "Привіт!" &&
-        generations == 3, "Preserve text already in the target language");
+        generations == 4, "Preserve text already in the target language");
 }
 
 static async Task TestErrorsAsync()
