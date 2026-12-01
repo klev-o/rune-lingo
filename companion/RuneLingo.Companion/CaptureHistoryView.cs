@@ -1,3 +1,4 @@
+using System.Drawing.Text;
 using RuneLingo.Core;
 
 namespace RuneLingo.Companion;
@@ -114,13 +115,19 @@ internal sealed class CaptureHistoryView : DataGridView
             e.Graphics is not { } graphics || e.CellStyle is not { } style)
             return;
         var entry = entries[e.RowIndex];
-        if (entry.Display.Links.Count == 0 && entry.AuthorStyle is null && entry.MessageColor is null)
-            return;
         var selected = (e.State & DataGridViewElementStates.Selected) != 0;
         e.PaintBackground(e.ClipBounds, true);
-        var available = TextBounds(e.CellBounds);
-        CaptureLinkLayout.Paint(graphics, Font, entry.Display, available,
-            entry.MessageColor ?? (selected ? style.SelectionForeColor : style.ForeColor), entry.AuthorStyle);
+        var state = graphics.Save();
+        try
+        {
+            graphics.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+            CaptureLinkLayout.Paint(graphics, Font, entry.Display, TextBounds(e.CellBounds),
+                entry.MessageColor ?? (selected ? style.SelectionForeColor : style.ForeColor), entry.AuthorStyle);
+        }
+        finally
+        {
+            graphics.Restore(state);
+        }
         e.Paint(e.ClipBounds, DataGridViewPaintParts.Focus);
         e.Handled = true;
     }
@@ -161,6 +168,7 @@ internal sealed class CaptureHistoryView : DataGridView
         var cell = GetCellDisplayRectangle(e.ColumnIndex, e.RowIndex, cutOverflow: false);
         var bounds = TextBounds(new Rectangle(Point.Empty, cell.Size));
         using var graphics = CreateGraphics();
+        graphics.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
         return CaptureLinkLayout.HitTest(graphics, Font, display, bounds, new Point(e.X, e.Y));
     }
 
@@ -184,19 +192,9 @@ internal sealed class CaptureHistoryView : DataGridView
         }
         if (!rowHeights.TryGetValue(e.RowIndex, out var height))
         {
-            var entry = entries[e.RowIndex];
-            var display = entry.Display;
-            int contentHeight;
-            if (display.Links.Count > 0 || entry.AuthorStyle is not null || entry.MessageColor is not null)
-            {
-                using var graphics = CreateGraphics();
-                contentHeight = CaptureLinkLayout.MeasureHeight(graphics, Font, display, width);
-            }
-            else
-            {
-                contentHeight = TextRenderer.MeasureText(display.Text, Font, new Size(width, int.MaxValue),
-                    TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl | TextFormatFlags.NoPrefix).Height;
-            }
+            using var graphics = CreateGraphics();
+            graphics.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+            var contentHeight = CaptureLinkLayout.MeasureHeight(graphics, Font, entries[e.RowIndex].Display, width);
             height = Math.Max(RowTemplate.Height, contentHeight + padding.Vertical + 5);
             rowHeights.Add(e.RowIndex, height);
         }
