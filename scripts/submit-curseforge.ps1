@@ -1,7 +1,8 @@
 param(
     [Parameter(Mandatory)] [string] $Archive,
     [Parameter(Mandatory)] [string] $ProjectId,
-    [Parameter(Mandatory)] [string] $GameVersionIds
+    [Parameter(Mandatory)] [string] $GameVersionIds,
+    [Parameter(Mandatory)] [string] $Changelog
 )
 $ErrorActionPreference = 'Stop'
 if ($ProjectId -notmatch '^[1-9][0-9]*$' -or $GameVersionIds -notmatch '^[1-9][0-9]*(\s*,\s*[1-9][0-9]*)*$') {
@@ -12,9 +13,11 @@ if ([string]::IsNullOrWhiteSpace($env:CURSEFORGE_API_TOKEN)) {
 }
 $file = Get-Item -LiteralPath $Archive
 if ($file.Name -notmatch '^RuneLingo-addon-\d+\.\d+\.\d+\.zip$') { throw 'Expected a versioned addon ZIP.' }
+$changes = (Get-Content -Raw -LiteralPath $Changelog).Trim()
+if (!$changes) { throw 'The CurseForge changelog is empty.' }
 $metadata = @{
-    changelog = $file.BaseName
-    changelogType = 'text'
+    changelog = $changes
+    changelogType = 'markdown'
     displayName = $file.BaseName
     gameVersions = @($GameVersionIds.Split(',') | ForEach-Object { [int]$_.Trim() })
     releaseType = 'release'

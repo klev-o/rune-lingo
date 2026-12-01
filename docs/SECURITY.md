@@ -1,10 +1,9 @@
-# Взаимодействие с игрой и Windows
+# Data handling and game integration
 
-- Аддон читает обычные события `/s`, группы и гильдии и показывает локальные словарные подсказки. Перед обработкой проверяется доступность текста и имени автора. Ошибка проверки приводит к пропуску сообщения.
-- Companion читает выбранный пользователем текстовый журнал в режиме чтения. Захват начинается с конца файла. Журнал предназначен для обычного чата вне контекстов, где игра ограничивает доступ к данным. Включение логирования находится под управлением игрока.
-- Для Pixel Relay пользователь включает передачу и выбирает каналы в аддоне. Личные сообщения требуют отдельного включения. При недоступности чата полоса скрывается и очередь сбрасывается. Companion считывает указатель 96×4 и полосу 128×48 внутри активного игрового окна. Захваченные пиксели обрабатываются в памяти.
-- RuneLingo хранит текст и результаты в памяти на время сеанса. Пользователь может сохранить полученный чат через «Экспорт истории…» в выбранный TXT. В SavedVariables аддон хранит настройки и пользовательские термины. Настройки штатного журнала WoW управляются отдельно.
-- Companion обращается к Ollama по HTTP на `127.0.0.1:11434`, отключает прокси и перенаправления, проверяет метаданные модели перед передачей текста. Скачивание из каталога или по введённому имени запускает пользователь, загрузку выполняет Ollama.
-- Оверлей является отдельным окном Windows. Для исходящих сообщений приложение даёт предпросмотр и кнопку копирования. Вставка и отправка выполняются вручную в игре.
+- The add-on processes ordinary text only from the channels selected by the player. It skips protected values and checks whether a line is censored where the game exposes that check. While chat is restricted, it hides the strip and clears the transmit queue.
+- When WoW is in the foreground, Companion reads the locator and signal strip from the visible game window. It processes the pixels in memory. Pixel Relay is the capture method available in the released interface.
+- Chat text and translations are kept in memory for the session. The user can explicitly export a text file. Add-on preferences are stored in WoW SavedVariables. Windows settings and glossary edits are stored in the user's local application data.
+- Translation goes to the local Ollama API on `127.0.0.1:11434`. The client disables proxies and redirects for this connection and checks that the model is local. Ollama can contact its model sources when the user requests a download. Companion can contact GitHub for updates and for the official Ollama installer.
+- The overlay is a separate Windows window. Companion offers preview and copy for replies. The player pastes and sends them manually. RuneLingo uses no game memory reads, network packet capture or game input injection.
 
-Перед публичным распространением нужно уточнить применимость правил Blizzard к отображению перевода в стороннем окне, передаче обычных данных через визуальный сигнал и чтению обычного чата из журнала. [Правила разработки аддонов](https://us.forums.blizzard.com/en/wow/t/ui-add-on-development-policy/24534)
+See the [public release review](PUBLIC_RELEASE_REVIEW.md) for the applicable Blizzard and distribution rules. To report a security issue, remove player names, private messages and any credentials from examples before sharing them.

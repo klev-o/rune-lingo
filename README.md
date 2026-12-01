@@ -1,5 +1,25 @@
 # RuneLingo
 
+**Free local chat translation for World of Warcraft: Forever.**
+
+Read party messages in your language and write a reply from a compact in-game chat window. RuneLingo shows the original alongside its translation and lets you choose which channels to capture. The Windows Companion runs translation through a local Ollama model. There is no RuneLingo subscription, account sign-in or API key. Model speed depends on your PC. WoW’s own access requirements apply.
+
+## Get started
+
+1. Download `RuneLingoSetup.exe` from [Releases](https://github.com/klev-o/rune-lingo/releases). Confirm your WoW Forever folder, or choose **Companion only** if CurseForge manages the add-on.
+2. Use the first-run wizard to check Ollama, select a local model and try a translation. The setup bundles .NET. The portable ZIP requires [.NET 10 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/10.0).
+3. Restart WoW. Open RuneLingo from the minimap or with `/runelingo`, enable Pixel Relay and select the channels. In Companion, enable capture and auto-translation. Keep the game in the foreground during capture.
+
+For outgoing chat, translate and review a draft, then copy it into WoW and send it yourself. Read [how RuneLingo handles data](docs/SECURITY.md) and [see the screenshot gallery](docs/curseforge/SUBMISSION.md#галерея).
+
+## Project
+
+[Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [MIT License](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+
+RuneLingo is an independent community project. World of Warcraft belongs to Blizzard Entertainment.
+
+## Инструкция на русском
+
 RuneLingo — локальный переводчик чата World of Warcraft Forever. Аддон `0.8.3` передаёт чат через Pixel Relay, а Companion `0.13.1` переводит сообщения через Ollama с игровым словарём.
 
 ## Установка на Windows

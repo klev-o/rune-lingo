@@ -43,6 +43,7 @@ jobs:
       - name: Build installer and ZIP packages
         run: ./scripts/build-release.ps1 -Compiler $env:INNO_COMPILER -ReleaseRepository $env:GITHUB_REPOSITORY
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
         with:
           name: RuneLingo-windows
           path: |
@@ -91,4 +92,4 @@ jobs:
           CURSEFORGE_WOW_VERSION_IDS: ${{ vars.CURSEFORGE_WOW_VERSION_IDS }}
         run: |
           $addon = Get-ChildItem -LiteralPath release -Filter 'RuneLingo-addon-*.zip' | Select-Object -First 1
-          ./scripts/submit-curseforge.ps1 -Archive $addon.FullName -ProjectId $env:CURSEFORGE_PROJECT_ID -GameVersionIds $env:CURSEFORGE_WOW_VERSION_IDS
+          ./scripts/submit-curseforge.ps1 -Archive $addon.FullName -ProjectId $env:CURSEFORGE_PROJECT_ID -GameVersionIds $env:CURSEFORGE_WOW_VERSION_IDS -Changelog 'docs/curseforge/CHANGELOG.md'

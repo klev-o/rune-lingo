@@ -3,6 +3,7 @@ AppId=RuneLingo.Companion
 AppName=RuneLingo
 AppVersion={#CompanionVersion}
 AppPublisher=RuneLingo
+VersionInfoCopyright=Copyright (c) 2026 Klev-o
 DefaultDirName={localappdata}\Programs\RuneLingo
 DefaultGroupName=RuneLingo
 PrivilegesRequired=lowest
@@ -15,6 +16,7 @@ CloseApplicationsFilter=RuneLingo.Companion.exe
 RestartApplications=no
 UninstallDisplayIcon={app}\RuneLingo.Companion.exe
 SetupIconFile=..\companion\RuneLingo.Companion\Assets\RuneLingo.ico
+LicenseFile=..\docs\third-party\Microsoft-DotNet-Library-License.txt
 Compression=lzma2/fast
 OutputBaseFilename=RuneLingoSetup
 WizardStyle=modern
@@ -56,7 +58,12 @@ Name: "startup"; Description: "{cm:Startup}"; Flags: unchecked; Check: not Updat
 [Files]
 Source: "{#Payload}\RuneLingo.Companion.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\companion\RuneLingo.Companion\Assets\RuneLingo.ico"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\LICENSE"; DestDir: "{app}"
+Source: "..\THIRD_PARTY_NOTICES.md"; DestDir: "{app}"
+Source: "..\docs\third-party\Microsoft-DotNet-Library-License.txt"; DestDir: "{app}\licenses"
+Source: "{#Payload}\licenses\*"; DestDir: "{app}\licenses"
 Source: "{#Addon}\*"; DestDir: "{code:AddonFolder}"; Flags: ignoreversion uninsneveruninstall recursesubdirs createallsubdirs; Check: InstallAddon
+Source: "..\LICENSE"; DestDir: "{code:AddonFolder}"; Flags: uninsneveruninstall; Check: InstallAddon
 
 [Icons]
 Name: "{autoprograms}\RuneLingo"; Filename: "{app}\RuneLingo.Companion.exe"; IconFilename: "{app}\RuneLingo.ico"
