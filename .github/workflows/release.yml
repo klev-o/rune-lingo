@@ -1,0 +1,94 @@
+name: Windows packages
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      publish_github:
+        description: Publish to GitHub Releases (run on an existing vX.Y.Z Companion tag)
+        type: boolean
+        default: false
+      submit_curseforge:
+        description: Submit the addon ZIP for CurseForge review and manual release
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Run Companion tests
+        run: dotnet run --project tests/RuneLingo.Tests
+      - name: Prepare Inno Setup
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $file = Join-Path $env:RUNNER_TEMP 'innosetup-6.7.4.exe'
+          Invoke-WebRequest 'https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe' -OutFile $file
+          $signature = Get-AuthenticodeSignature -LiteralPath $file
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.GetNameInfo('SimpleName', $false) -ne 'Pyrsys B.V.') {
+            throw 'Unexpected Inno Setup signature.'
+          }
+          $dir = Join-Path $env:RUNNER_TEMP 'InnoSetup'
+          $p = Start-Process -FilePath $file -ArgumentList @('/PORTABLE=1','/VERYSILENT','/CURRENTUSER','/NOICONS','/NORESTART', "/DIR=`"$dir`"") -WindowStyle Hidden -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw 'Inno Setup bootstrap failed.' }
+          "INNO_COMPILER=$(Join-Path $dir 'ISCC.exe')" >> $env:GITHUB_ENV
+      - name: Build installer and ZIP packages
+        run: ./scripts/build-release.ps1 -Compiler $env:INNO_COMPILER -ReleaseRepository $env:GITHUB_REPOSITORY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RuneLingo-windows
+          path: |
+            artifacts/release/*.zip
+            artifacts/release/RuneLingoSetup.exe
+            artifacts/release/SHA256SUMS.txt
+          if-no-files-found: error
+
+  github:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_github
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: RuneLingo-windows
+          path: release
+      - name: Publish the selected tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = ([xml](Get-Content -Raw 'companion/RuneLingo.Companion/RuneLingo.Companion.csproj')).Project.PropertyGroup.Version
+          $tag = "v$version"
+          if ($env:GITHUB_REF -ne "refs/tags/$tag") { throw "Run this publication on tag $tag." }
+          $files = (Get-ChildItem -LiteralPath release -File).FullName
+          gh release create $tag --verify-tag --generate-notes --latest @files
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  curseforge:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && inputs.submit_curseforge
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: RuneLingo-windows
+          path: release
+      - name: Submit the addon for review
+        env:
+          CURSEFORGE_API_TOKEN: ${{ secrets.CURSEFORGE_API_TOKEN }}
+          CURSEFORGE_PROJECT_ID: ${{ vars.CURSEFORGE_PROJECT_ID }}
+          CURSEFORGE_WOW_VERSION_IDS: ${{ vars.CURSEFORGE_WOW_VERSION_IDS }}
+        run: |
+          $addon = Get-ChildItem -LiteralPath release -Filter 'RuneLingo-addon-*.zip' | Select-Object -First 1
+          ./scripts/submit-curseforge.ps1 -Archive $addon.FullName -ProjectId $env:CURSEFORGE_PROJECT_ID -GameVersionIds $env:CURSEFORGE_WOW_VERSION_IDS

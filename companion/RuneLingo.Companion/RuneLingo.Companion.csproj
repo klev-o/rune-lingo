@@ -6,9 +6,11 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <Version>0.12.2</Version>
+    <Version>0.13.1</Version>
+    <ApplicationIcon>Assets\RuneLingo.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../RuneLingo.Core/RuneLingo.Core.csproj" />
+    <AssemblyMetadata Include="ReleaseRepository" Value="$(RuneLingoReleaseRepository)" />
   </ItemGroup>
 </Project>

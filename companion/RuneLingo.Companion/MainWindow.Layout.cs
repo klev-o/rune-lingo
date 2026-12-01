@@ -13,6 +13,7 @@ internal sealed partial class MainWindow
     private readonly CompanionButton gameNav = MenuButton(T("Чат в WoW", "In-game chat"), NavigationIcon.Game);
     private readonly CompanionButton modelsNav = MenuButton(T("Модели", "Models"), NavigationIcon.Models);
     private readonly CompanionButton glossaryNav = MenuButton(T("Словарь", "Glossary"), NavigationIcon.Glossary);
+    private readonly CompanionButton settingsNav = MenuButton(T("Настройки", "Settings"), NavigationIcon.Settings);
     private Destination[] destinations = [];
 
     private Control BuildShell()
@@ -24,7 +25,8 @@ internal sealed partial class MainWindow
             new(captureNav, captureView, T("Входящий чат", "Chat capture"), ""),
             new(gameNav, gameView, T("Чат в WoW", "In-game chat"), ""),
             new(modelsNav, modelView, T("Модели", "Models"), ""),
-            new(glossaryNav, glossaryView, T("Игровой словарь", "Game glossary"), "")
+            new(glossaryNav, glossaryView, T("Игровой словарь", "Game glossary"), ""),
+            new(settingsNav, settingsView, T("Настройки", "Settings"), "")
         ];
         views.Margin = Padding.Empty;
         var navigation = BuildSidebar();

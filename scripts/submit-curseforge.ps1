@@ -1,0 +1,26 @@
+param(
+    [Parameter(Mandatory)] [string] $Archive,
+    [Parameter(Mandatory)] [string] $ProjectId,
+    [Parameter(Mandatory)] [string] $GameVersionIds
+)
+$ErrorActionPreference = 'Stop'
+if ($ProjectId -notmatch '^[1-9][0-9]*$' -or $GameVersionIds -notmatch '^[1-9][0-9]*(\s*,\s*[1-9][0-9]*)*$') {
+    throw 'Set the CurseForge project ID and the game version IDs for WoW Forever.'
+}
+if ([string]::IsNullOrWhiteSpace($env:CURSEFORGE_API_TOKEN)) {
+    throw 'Set the CURSEFORGE_API_TOKEN secret.'
+}
+$file = Get-Item -LiteralPath $Archive
+if ($file.Name -notmatch '^RuneLingo-addon-\d+\.\d+\.\d+\.zip$') { throw 'Expected a versioned addon ZIP.' }
+$metadata = @{
+    changelog = $file.BaseName
+    changelogType = 'text'
+    displayName = $file.BaseName
+    gameVersions = @($GameVersionIds.Split(',') | ForEach-Object { [int]$_.Trim() })
+    releaseType = 'release'
+    isMarkedForManualRelease = $true
+} | ConvertTo-Json -Compress
+$result = Invoke-RestMethod -Method Post -Uri "https://wow.curseforge.com/api/projects/$ProjectId/upload-file" `
+    -Headers @{ 'X-Api-Token' = $env:CURSEFORGE_API_TOKEN } -Form @{ metadata = $metadata; file = $file }
+if (-not $result.id) { throw 'CurseForge did not return a file ID.' }
+Write-Output "CurseForge file ID $($result.id). Release it after approval in the author dashboard."

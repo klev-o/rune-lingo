@@ -2,7 +2,7 @@ using System.Drawing.Drawing2D;
 
 namespace RuneLingo.Companion;
 
-internal enum NavigationIcon { Outgoing, Capture, Game, Models, Glossary }
+internal enum NavigationIcon { Outgoing, Capture, Game, Models, Glossary, Settings }
 
 internal sealed class CaptureStatusLabel : Label
 {
@@ -315,6 +315,14 @@ internal static class CompanionDrawing
                 graphics.DrawPolygon(pen, [new(2, 3), new(5, 3), new(9, 5), new(13, 3), new(16, 3),
                     new(16, 14), new(13, 14), new(9, 16), new(5, 14), new(2, 14)]);
                 graphics.DrawLine(pen, 9, 5, 9, 16);
+                break;
+            case NavigationIcon.Settings:
+                graphics.DrawLine(pen, 2, 5, 16, 5);
+                graphics.DrawLine(pen, 2, 9, 16, 9);
+                graphics.DrawLine(pen, 2, 13, 16, 13);
+                graphics.DrawLine(pen, 6, 3, 6, 7);
+                graphics.DrawLine(pen, 12, 7, 12, 11);
+                graphics.DrawLine(pen, 7, 11, 7, 15);
                 break;
         }
         graphics.Restore(saved);

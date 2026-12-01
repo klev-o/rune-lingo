@@ -1,8 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using RuneLingo.Core;
+using RuneLingo.Companion;
 
 if (args is ["--model-benchmark"])
 {
@@ -55,7 +57,8 @@ var tests = new (string Name, Func<Task> Run)[]
     ("WoW named item colors and visible link labels", TestWowMarkupAsync),
     ("Ollama model listing, cloud exclusion and pull progress", TestModelsAsync),
     ("Translation prompts for Hy-MT3 and TranslateGemma", TestSpecializedModelsAsync),
-    ("Ollama cancellation, missing model and remote model alias", TestErrorsAsync)
+    ("Ollama cancellation, missing model and remote model alias", TestErrorsAsync),
+    ("Release source, download integrity and interrupted update safety", TestReleaseDownloadsAsync)
 };
 var failed = 0;
 foreach (var test in tests)
@@ -72,6 +75,55 @@ foreach (var test in tests)
     }
 }
 Environment.ExitCode = failed == 0 ? 0 : 1;
+
+static async Task TestReleaseDownloadsAsync()
+{
+    const string repo = "example/runelingo";
+    const string asset = "RuneLingoSetup.exe";
+    const string url = $"https://github.com/{repo}/releases/download/v0.13.1/{asset}";
+    byte[] verified = "Verified test payload"u8.ToArray();
+    var digest = "sha256:" + Convert.ToHexString(SHA256.HashData(verified)).ToLowerInvariant();
+    var assetUrl = url;
+    var prerelease = false;
+    byte[] content = verified;
+    using var http = new HttpClient(new TestHttp((request, _) =>
+    {
+        var response = new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = request.RequestUri!.Host == "api.github.com"
+                ? JsonContent.Create(new { tag_name = "v0.13.1", prerelease, assets = new[]
+                { new { name = asset, size = verified.Length, digest, browser_download_url = assetUrl } } })
+                : new ByteArrayContent(content)
+        };
+        return Task.FromResult(response);
+    }));
+
+    prerelease = true;
+    Require(await ReleasePackage.LatestAsync(http, repo, asset, default) is null, "Preview releases are ignored");
+    prerelease = false;
+    assetUrl = url.Replace("example", "unexpected");
+    await ThrowsAsync<InvalidDataException>(() => ReleasePackage.LatestAsync(http, repo, asset, default));
+    assetUrl = url;
+    var package = await ReleasePackage.LatestAsync(http, repo, asset, default)
+        ?? throw new InvalidOperationException("Expected a verified release asset.");
+    var name = $"test-update-{Guid.NewGuid():N}.bin";
+    var path = Path.Combine(Path.GetTempPath(), "RuneLingo", name);
+    try
+    {
+        var progress = new Progress<int>();
+        await package.DownloadAsync(http, name, progress, default);
+        Require((await File.ReadAllBytesAsync(path)).SequenceEqual(verified), "Verified bytes became available");
+        content = new byte[verified.Length];
+        await ThrowsAsync<InvalidDataException>(() => package.DownloadAsync(http, name, progress, default));
+        using var canceled = new CancellationTokenSource();
+        canceled.Cancel();
+        await ThrowsAsync<OperationCanceledException>(() => package.DownloadAsync(http, name, progress, canceled.Token));
+        Require((await File.ReadAllBytesAsync(path)).SequenceEqual(verified) &&
+            !Directory.EnumerateFiles(Path.GetDirectoryName(path)!, name + ".*.tmp").Any(),
+            "A corrupt download cannot replace an existing verified file");
+    }
+    finally { File.Delete(path); }
+}
 
 static Task TestParserAsync()
 {

@@ -80,7 +80,11 @@ internal sealed partial class MainWindow : Form
     private bool exporting;
     private bool closed;
 
-    public MainWindow(OllamaTranslator ollama)
+    private readonly Panel settingsView;
+
+    public MainWindow(OllamaTranslator ollama) : this(ollama, false) { }
+
+    public MainWindow(OllamaTranslator ollama, bool startInTray)
     {
         this.ollama = ollama;
         translationQueue = new TranslationQueue(ollama, () => ollama.Glossary.Revision);
@@ -100,6 +104,7 @@ internal sealed partial class MainWindow : Form
         captureView = BuildCapture();
         gameView = BuildGamePage();
         glossaryView = BuildGlossary();
+        settingsView = BuildSettings();
         Controls.Add(BuildShell());
         ShowView(translationView);
 
@@ -112,7 +117,15 @@ internal sealed partial class MainWindow : Form
             if (WindowState == FormWindowState.Minimized)
                 Hide();
         };
-        Shown += async (_, _) => await RefreshModelsAsync();
+        Shown += async (_, _) =>
+        {
+            if (startInTray) Hide();
+            if (Installation.IsInstalled) _ = CheckUpdatesAsync(interactive: false);
+            if (Installation.IsInstalled && !startInTray && !LocalSettings.Load<bool>(SetupCompletedFile))
+                await ShowSetupAsync();
+            else
+                await RefreshModelsAsync();
+        };
         captureTimer.Tick += async (_, _) => await ReadCaptureAsync();
         gameTimer.Tick += (_, _) => UpdateGameTools();
         UpdateControls();
