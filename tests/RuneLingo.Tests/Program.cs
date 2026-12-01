@@ -152,8 +152,8 @@ static Task TestPixelRelayAsync()
     const int stride = PixelRelayProtocol.Width * 4;
     var vectors = File.ReadAllLines(Path.Combine(AppContext.BaseDirectory, "pixel-relay-v2.hex"))
         .Select(Convert.FromHexString).ToArray();
-    var data = vectors[..^14];
-    var metadata = vectors[^14..];
+    var data = vectors[..^15];
+    var metadata = vectors[^15..];
     var receiver = new PixelRelayReceiver();
     var corrupted = data[0].ToArray();
     corrupted[PixelRelayProtocol.HeaderLength] ^= 7;
@@ -177,7 +177,7 @@ static Task TestPixelRelayAsync()
             "Repeated fragment or message emitted only once");
     }
     var expected = string.Concat(Enumerable.Repeat("Привет, Azeroth! こんにちは ☀ ", 8)) + "done";
-    Require(complete is { Channel: "Say", Author: "Алёна-Test" } && complete.Text == expected,
+    Require(complete is { Channel: "Say", Author: "Алёна-Test", IsRelayTest: false } && complete.Text == expected,
         "Multilingual text and metadata survive out-of-order fragments");
     Require(receiver.ReadFrame(metadata[0], out var named) == RelayFrameState.Connected &&
         named is { Channel: "Торговля", Text: "Всем привет", AuthorRgb: null }, "Numbered channel label and legacy color fallback");
@@ -225,6 +225,14 @@ static Task TestPixelRelayAsync()
         cut == new RelayOverlayOcclusion(3700, 4200, 5500, 7200), "An overlapping panel is decoded separately from chat");
     Require(receiver.ReadFrame(metadata[13], out var clearChat, out _, out var clearDraft) == RelayFrameState.Connected &&
         clearChat is null && clearDraft is { Clear: true, Text: "" }, "A clear command carries no chat text");
+    var testReceiver = new PixelRelayReceiver();
+    var testImage = RenderPixelRelay(metadata[14], PixelRelayProtocol.Columns, PixelRelayProtocol.Rows);
+    Require(PixelRelayProtocol.TryReadPixels(testImage, stride, reconstructed) &&
+        testReceiver.ReadFrame(reconstructed, out var diagnostic) == RelayFrameState.Connected &&
+        diagnostic is { IsRelayTest: true, Channel: "Test", Author: "RuneLingo" },
+        "The addon diagnostic is distinguishable from ordinary chat");
+    Require(testReceiver.ReadFrame(reconstructed, out var repeatedTest) == RelayFrameState.Connected &&
+        repeatedTest is null, "A repeated diagnostic frame is acknowledged once");
     var clock = new RelayTestClock();
     var idle = new PixelRelayReceiver(clock);
     idle.ReadFrame(data[0], out var partial);

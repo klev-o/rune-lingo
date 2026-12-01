@@ -64,7 +64,7 @@ internal sealed class CaptureHistoryView : DataGridView
         var followTail = first < 0 || first + DisplayedRowCount(false) >= RowCount;
         foreach (var message in batch)
         {
-            if (message.Channel != "Test")
+            if (!message.IsRelayTest)
                 overlayRows.Add(entries.Count);
             entries.Add(new Entry(message, example));
         }

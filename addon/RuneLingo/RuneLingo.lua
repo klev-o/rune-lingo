@@ -6,7 +6,7 @@ local L = ru and {
     relayOn = "Pixel Relay включён. Проверьте сигнал в Companion.",
     relayOff = "Pixel Relay выключен.",
     relayUnavailable = "Pixel Relay недоступен в этом клиенте.",
-    relayTest = "Тест поставлен в очередь. Проверьте строку [Test] в Companion.",
+    relayTest = "Тест в очереди. Подождите секунду в WoW, затем проверьте «Входящие» в Companion.",
     relayBusy = "Тест недоступен. Проверьте, включена ли полоса и разрешён ли обычный чат.",
     relayCorner = "Полоса перемещена в угол. Companion найдёт её при передаче.",
     relayMove = "Перетащите полосу мышью. Отпустите для сохранения. Правый клик отменяет перемещение.",
@@ -18,7 +18,7 @@ local L = ru and {
     relayOn = "Pixel Relay is on. Check the signal in Companion.",
     relayOff = "Pixel Relay is off.",
     relayUnavailable = "Pixel Relay is unavailable on this client.",
-    relayTest = "Test queued. Look for the [Test] line in Companion.",
+    relayTest = "Test queued. Wait a second in WoW, then check Capture in Companion.",
     relayBusy = "Test unavailable. Check that the strip is on and ordinary chat is available.",
     relayCorner = "Strip moved to the corner. Companion will locate it during transmission.",
     relayMove = "Drag the strip and release to save. Right-click to cancel.",
@@ -32,6 +32,21 @@ end
 
 local relay = ns.PixelRelay
 local registeredChat = {}
+local rune = { { 12, 21 }, { 12, 9 }, { 20, 13 }, { 12, 17 }, { 20, 21 } }
+local bubble = { { 5, 5 }, { 27, 5 }, { 29, 7 }, { 29, 23 }, { 27, 25 }, { 20, 25 },
+    { 20, 30 }, { 13, 25 }, { 5, 25 }, { 3, 23 }, { 3, 7 }, { 5, 5 } }
+
+local function drawPath(frame, points, scale, centerY, thickness)
+    for index = 2, #points do
+        local previous, point = points[index - 1], points[index]
+        local line = frame:CreateLine(nil, "ARTWORK")
+        line:SetThickness(thickness)
+        line:SetColorTexture(0.91, 0.75, 0.45, 1)
+        line:SetStartPoint("CENTER", frame, (previous[1] - 16) * scale, (centerY - previous[2]) * scale)
+        line:SetEndPoint("CENTER", frame, (point[1] - 16) * scale, (centerY - point[2]) * scale)
+    end
+end
+
 local panel = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
 ns.MainPanel = panel
 panel:SetSize(438, 167)
@@ -48,8 +63,13 @@ panel:SetBackdropColor(0.034, 0.060, 0.094, 0.98)
 panel:SetBackdropBorderColor(0.62, 0.45, 0.24, 1)
 panel:Hide()
 
+local mark = CreateFrame("Frame", nil, panel)
+mark:SetSize(26, 26)
+mark:SetPoint("TOPLEFT", 15, -12)
+drawPath(mark, bubble, 0.8, 17.5, 1.8)
+drawPath(mark, rune, 0.8, 17.5, 1.8)
 local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-title:SetPoint("TOPLEFT", 17, -17)
+title:SetPoint("LEFT", mark, "RIGHT", 7, 0)
 title:SetText("RuneLingo")
 
 local close = CreateFrame("Button", nil, panel, "UIPanelCloseButton")
@@ -137,10 +157,12 @@ local function moveRelay()
 end
 
 local function testRelay()
-    printStatus(relay.Test() and L.relayTest or L.relayBusy)
+    return relay.Test() and L.relayTest or L.relayBusy
 end
 
 local relayActions = {
+    toggle = function() changeRelay(not RuneLingoDB.relayEnabled) end,
+    test = testRelay,
     move = moveRelay,
     back = function() panel:Show() end,
 }
@@ -161,26 +183,6 @@ local function togglePanel()
     else
         panel:Show()
     end
-end
-
-local function drawMark(button)
-    local function drawPath(points, closed)
-        local previous = points[1]
-        local count = #points + (closed and 1 or 0)
-        for index = 2, count do
-            local point = points[index] or points[1]
-            local line = button:CreateLine(nil, "ARTWORK")
-            line:SetThickness(1.6)
-            line:SetColorTexture(0.91, 0.75, 0.45, 1)
-            line:SetStartPoint("CENTER", button, (previous[1] - 16) * 0.55, (16 - previous[2]) * 0.55)
-            line:SetEndPoint("CENTER", button, (point[1] - 16) * 0.55, (16 - point[2]) * 0.55)
-            previous = point
-        end
-    end
-
-    drawPath({ { 5, 5 }, { 27, 5 }, { 29, 7 }, { 29, 23 }, { 27, 25 }, { 20, 25 },
-        { 20, 30 }, { 13, 25 }, { 5, 25 }, { 3, 23 }, { 3, 7 } }, true)
-    drawPath({ { 12, 21 }, { 12, 9 }, { 20, 13 }, { 12, 17 }, { 20, 21 } }, false)
 end
 
 local minimapButton
@@ -236,7 +238,7 @@ local function addMinimapButton()
     border:SetSize(50, 50)
     border:SetPoint("TOPLEFT")
     border:SetTexture(136430)
-    drawMark(button)
+    drawPath(button, rune, 1.55, 15, 2.2)
     button:SetScript("OnMouseDown", function() skipClick = false end)
     button:SetScript("OnClick", function()
         if not dragging and not skipClick then togglePanel() end
@@ -320,7 +322,7 @@ SlashCmdList.RUNELINGO = function(input)
         moveRelay()
         return
     elseif action == "test" then
-        testRelay()
+        printStatus(testRelay())
         return
     elseif action == "status" then
         local running, queued, sent, dropped = relay.Status()

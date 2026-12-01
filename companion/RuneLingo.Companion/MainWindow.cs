@@ -39,6 +39,7 @@ internal sealed partial class MainWindow : Form
         "Open the draft from WoW with Ctrl+Alt+T"));
     private readonly Label translationStatus = Caption("");
     private readonly Label captureStatus = new CaptureStatusLabel(CaptureIdleHint());
+    private readonly Label captureTestStatus = new() { AutoSize = true, ForeColor = Theme.Online };
     private readonly Label capturePowerStatus = new()
     {
         Size = new Size(215, 36), TextAlign = ContentAlignment.MiddleLeft, Margin = new Padding(4, 0, 0, 0)
@@ -187,7 +188,8 @@ internal sealed partial class MainWindow : Form
             (SectionTitle("Pixel Relay"), null),
             (Row(captureToggleButton, capturePowerStatus), null),
             (Row(autoTranslate, incomingLanguages), null),
-            (captureStatus, null));
+            (captureStatus, null),
+            (StatusLine(captureTestStatus), null));
         var historyTitle = TwoColumns();
         var title = SectionTitle(T("История сеанса", "Session history"));
         title.Anchor = AnchorStyles.Left;
@@ -256,6 +258,7 @@ internal sealed partial class MainWindow : Form
         };
         ResetAutomaticTranslation();
         lastCaptureBatchAt = null;
+        captureTestStatus.Text = "";
         captureStatus.Text = T("Запускаем Pixel Relay…", "Starting Pixel Relay…");
         overlayStatus.Text = "";
         captureTimer.Start();
@@ -288,7 +291,11 @@ internal sealed partial class MainWindow : Form
             }
             if (batch.Count > 0)
             {
-                lastCaptureBatchAt = DateTime.Now;
+                var receivedAt = DateTime.Now;
+                lastCaptureBatchAt = receivedAt;
+                if (batch.Any(message => message.IsRelayTest))
+                    captureTestStatus.Text = T($"Тест пройден · сигнал от аддона получен в {receivedAt:HH:mm:ss}",
+                        $"Test passed · signal from the addon received at {receivedAt:HH:mm:ss}");
                 var firstRow = messages.Append(batch);
                 RefreshOverlay();
                 QueueAutomaticTranslations(batch, firstRow);
@@ -364,7 +371,7 @@ internal sealed partial class MainWindow : Form
         for (var index = 0; index < batch.Count; index++)
         {
             var message = batch[index];
-            if (message.Channel == "Test" || message.Text.Length > OllamaTranslator.MaxTextLength ||
+            if (message.IsRelayTest || message.Text.Length > OllamaTranslator.MaxTextLength ||
                 ollama.CanSkipTranslation(message.Text, language))
                 continue;
             messages.SetTranslationStatus(firstRow + index, T("Ожидает перевода…", "Waiting for translation…"));

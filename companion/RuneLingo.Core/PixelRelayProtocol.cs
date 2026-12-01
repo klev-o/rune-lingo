@@ -240,7 +240,7 @@ public static class PixelRelayProtocol
             var label = namedChannel ? Utf8.GetString(message[(textOffset + textLength)..]) : channel!;
             var emittedAt = DateTimeOffset.FromUnixTimeSeconds(BinaryPrimitives.ReadUInt32BigEndian(message[1..]));
             return new ChatMessage(label, author, text, emittedAt.ToLocalTime().ToString("HH:mm:ss"))
-                { EmittedAt = emittedAt, AuthorRgb = authorRgb, MessageRgb = messageRgb };
+                { EmittedAt = emittedAt, IsRelayTest = kind == 2, AuthorRgb = authorRgb, MessageRgb = messageRgb };
         }
         catch (DecoderFallbackException)
         {

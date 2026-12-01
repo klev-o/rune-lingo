@@ -4,7 +4,7 @@ ns.RelaySettings = settings
 local ru = GetLocale() == "ruRU"
 local function T(russian, english) return ru and russian or english end
 
-local panel, rows, list, toggle, move, test, target
+local panel, rows, list, toggle, move, test, testStatus, target
 local database, registered, actions
 
 local function refreshButtons()
@@ -15,7 +15,8 @@ local function refreshButtons()
 end
 
 local function saveTarget()
-    local name = target:GetText():match("^%s*(.-)%s*$")
+    local name = ns.RelayChannels.WhisperName(target:GetText())
+    target:SetText(name)
     if database.relayWhisperTarget ~= name then
         database.relayWhisperTarget = name
         ns.PixelRelay.ResetQueue()
@@ -65,12 +66,13 @@ local function label(text, y, template)
     local result = panel:CreateFontString(nil, "OVERLAY", template or "GameFontHighlight")
     result:SetPoint("TOPLEFT", 16, y)
     result:SetText(text)
+    return result
 end
 
 local function createPanel()
     panel = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
     ns.RelaySettingsPanel = panel
-    panel:SetSize(448, 415)
+    panel:SetSize(448, 445)
     panel:SetPoint("CENTER")
     panel:SetFrameStrata("DIALOG")
     panel:EnableMouse(true)
@@ -94,17 +96,22 @@ local function createPanel()
     end)
     toggle = button("", 98, 16, function()
         actions.toggle()
+        testStatus:SetText("")
         refreshButtons()
     end)
     move = button(T("Переместить полосу", "Move strip"), 156, 122, function()
         if actions.move() then panel:Hide() end
     end)
-    test = button(T("Тест сигнала", "Test signal"), 126, 286, function() actions.test() end)
+    test = button(T("Тест сигнала", "Test signal"), 126, 286, function()
+        testStatus:SetText(actions.test())
+    end)
+    testStatus = label("", -82, "GameFontHighlightSmall")
+    testStatus:SetWidth(415)
+    testStatus:SetJustifyH("LEFT")
 
-    label(T("Личные сообщения: имя или Имя-Сервер (пусто для всех)",
-        "Whispers: name or Name-Realm (blank for all)"), -87)
+    label(T("Имя собеседника в WoW", "WoW whisper recipient"), -117)
     target = CreateFrame("EditBox", nil, panel, "InputBoxTemplate")
-    target:SetPoint("TOPLEFT", 22, -108)
+    target:SetPoint("TOPLEFT", 22, -138)
     target:SetSize(397, 24)
     target:SetMaxLetters(240)
     target:SetAutoFocus(false)
@@ -116,9 +123,9 @@ local function createPanel()
     end)
     panel:SetScript("OnHide", function() target:ClearFocus() end)
 
-    label(T("Каналы для передачи", "Channels to relay"), -146, "GameFontNormal")
+    label(T("Каналы для передачи", "Channels to relay"), -176, "GameFontNormal")
     local scroll = CreateFrame("ScrollFrame", nil, panel, "UIPanelScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT", 13, -169)
+    scroll:SetPoint("TOPLEFT", 13, -199)
     scroll:SetPoint("BOTTOMRIGHT", -32, 13)
     list = CreateFrame("Frame", nil, scroll)
     list:SetSize(400, 1)
@@ -138,6 +145,7 @@ function settings.Show(db, available, callbacks)
     if not panel then createPanel() end
     if settings.IsShown() then return end
     database, registered, actions = db, available, callbacks
+    testStatus:SetText("")
     target:SetText(database.relayWhisperTarget)
     panel:Show()
     settings.Refresh()

@@ -2,7 +2,7 @@
 ## Title: RuneLingo
 ## Notes: Pixel Relay and an in-game translation window for ordinary World of Warcraft chat
 ## Notes-ruRU: Pixel Relay и окно перевода обычных сообщений World of Warcraft
-## Version: 0.8.2
+## Version: 0.8.3
 ## SavedVariables: RuneLingoDB
 
 ChatSafety.lua

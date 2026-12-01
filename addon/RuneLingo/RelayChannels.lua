@@ -103,13 +103,17 @@ local function refreshCommunities(list)
     end
 end
 
+function channels.WhisperName(value)
+    if type(value) ~= "string" then return "" end
+    local name = value:match("^[^-]*")
+    return (name:match("^%s*(.-)%s*$"):gsub("%s+", " "))
+end
+
 function channels.Initialize(database)
     if type(database.relayChannels) ~= "table" then
         database.relayChannels = { say = true, party = true, guild = true }
     end
-    if type(database.relayWhisperTarget) ~= "string" then
-        database.relayWhisperTarget = ""
-    end
+    database.relayWhisperTarget = channels.WhisperName(database.relayWhisperTarget)
 end
 
 function channels.List(registered, russian)
@@ -129,9 +133,7 @@ end
 
 local function samePlayer(target, author)
     if target == "" then return true end
-    if not target:find("-", 1, true) then
-        author = author:match("^[^-]+") or author
-    end
+    author = channels.WhisperName(author)
     if strcmputf8i then return strcmputf8i(target, author) == 0 end
     return target:lower() == author:lower()
 end

@@ -75,6 +75,8 @@ function ui:CreateLine()
     self.lines[#self.lines + 1] = line
     return line
 end
+function ui:SetStartPoint(_, _, x, y) self.start = { x, y } end
+function ui:SetEndPoint(_, _, x, y) self.finish = { x, y } end
 
 function CreateFrame(kind, name, parent, template)
     local frame = fakeWidget()
@@ -99,6 +101,8 @@ assert(loadfile("addon/RuneLingo/RelaySettings.lua"))("RuneLingo", ns)
 assert(loadfile("addon/RuneLingo/ChatWindow.lua"))("RuneLingo", ns)
 assert(loadfile("addon/RuneLingo/RuneLingo.lua"))("RuneLingo", ns)
 local panel, events = all[1], all[#all]
+local mark = all[2]
+assert(mark.parent == panel and #mark.lines == 15 and panel.labels[1].anchor[2] == mark)
 RuneLingoDB = { enabled = false }
 events.scripts.OnEvent(events, "ADDON_LOADED", "RuneLingo")
 assert(events.events.CHAT_MSG_GUILD)
@@ -112,7 +116,8 @@ Minimap.width, Minimap.height, Minimap.scale = 200, 200, 0.8
 Minimap.x, Minimap.y = 500, 300
 events.scripts.OnEvent(events, "PLAYER_ENTERING_WORLD")
 local minimap = all[#all]
-assert(minimap.name == "RuneLingoMinimapButton" and minimap.parent == UIParent and #minimap.lines == 15)
+assert(minimap.name == "RuneLingoMinimapButton" and minimap.parent == UIParent and #minimap.lines == 4)
+assert(minimap.lines[1].finish[2] - minimap.lines[1].start[2] > 18, "The rune fills the round icon")
 assert(minimap.anchor[1] == "CENTER" and minimap.anchor[2] == Minimap and minimap.anchor[4] == -80)
 events.scripts.OnEvent(events, "PLAYER_ENTERING_WORLD")
 assert(all[#all] == minimap)
@@ -162,23 +167,40 @@ panel:Show()
 relayButton.scripts.OnClick(relayButton)
 local settingsPanel = all[firstSettingsFrame]
 assert(settingsPanel:IsShown() and not panel:IsShown(), "Settings replace the main panel")
-local trade, whisper, filter, move, back
+local trade, whisper, filter, move, back, power, test
 for _, widget in ipairs(all) do
     if widget.key == "channel:Торговля" then trade = widget end
     if widget.key == "whisper" then whisper = widget end
     if widget.kind == "EditBox" then filter = widget end
     if widget.text == "Переместить полосу" then move = widget end
     if widget.text == "Назад" then back = widget end
+    if widget.text == "Включить" then power = widget end
+    if widget.text == "Тест сигнала" then test = widget end
 end
-assert(trade and whisper and filter and move and back)
+assert(trade and whisper and filter and move and back and power and test)
+assert(settingsPanel.labels[3].text == "Имя собеседника в WoW")
 trade:SetChecked(true)
 trade.scripts.OnClick(trade)
 whisper:SetChecked(true)
 whisper.scripts.OnClick(whisper)
-filter:SetText("  SoloPlayer-Home  ")
+filter:SetText("  Solo  Player  ")
 filter.scripts.OnEditFocusLost(filter)
 assert(RuneLingoDB.relayChannels["channel:Торговля"] and RuneLingoDB.relayChannels.whisper)
-assert(RuneLingoDB.relayWhisperTarget == "SoloPlayer-Home")
+assert(RuneLingoDB.relayWhisperTarget == "Solo Player" and filter:GetText() == "Solo Player")
+local configure, sendTest = ns.PixelRelay.Configure, ns.PixelRelay.Test
+local testRequests = 0
+ns.PixelRelay.Configure = function() return true end
+ns.PixelRelay.Test = function()
+    testRequests = testRequests + 1
+    return RuneLingoDB.relayEnabled
+end
+power.scripts.OnClick(power)
+assert(RuneLingoDB.relayEnabled and power.text == "Выключить")
+test.scripts.OnClick(test)
+assert(testRequests == 1 and settingsPanel.labels[2].text:find("Тест в очереди", 1, true))
+power.scripts.OnClick(power)
+assert(not RuneLingoDB.relayEnabled and power.text == "Включить" and settingsPanel.labels[2].text == "")
+ns.PixelRelay.Configure, ns.PixelRelay.Test = configure, sendTest
 back.scripts.OnClick(back)
 assert(panel:IsShown() and not settingsPanel:IsShown(), "Back restores the main panel")
 

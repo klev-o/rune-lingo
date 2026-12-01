@@ -2,18 +2,20 @@ local ns = {}
 assert(loadfile("addon/RuneLingo/ChatSafety.lua"))("RuneLingo", ns)
 assert(loadfile("addon/RuneLingo/RelayChannels.lua"))("RuneLingo", ns)
 local channels = ns.RelayChannels
-local db = {}
+local db = { relayWhisperTarget = "  Sample Player-Realm  " }
 channels.Initialize(db)
+assert(db.relayWhisperTarget == "Sample Player")
 assert(channels.Match(db, "CHAT_MSG_SAY", "Sample") == 1)
 assert(channels.Match(db, "CHAT_MSG_WHISPER", "Sample") == nil)
 assert(channels.Match(db, "CHAT_MSG_MONSTER_SAY", "Guard") == nil)
 db.relayChannels.whisper = true
-db.relayWhisperTarget = "Sample-Realm"
-assert(channels.Match(db, "CHAT_MSG_WHISPER", "sample-realm") == 12)
-assert(channels.Match(db, "CHAT_MSG_WHISPER_INFORM", "Sample-Realm") == 13)
-assert(channels.Match(db, "CHAT_MSG_WHISPER", "Sample-Other") == nil)
-db.relayWhisperTarget = "Sample"
-assert(channels.Match(db, "CHAT_MSG_WHISPER", "Sample-Other") == 12)
+assert(channels.Match(db, "CHAT_MSG_WHISPER", "sample player") == 12)
+assert(channels.Match(db, "CHAT_MSG_WHISPER_INFORM", "Sample Player") == 13)
+assert(channels.Match(db, "CHAT_MSG_WHISPER", "Sample Player-Legacy") == 12)
+assert(channels.Match(db, "CHAT_MSG_WHISPER", "Sample Other") == nil)
+assert(channels.Match(db, "CHAT_MSG_WHISPER", "Sample") == nil)
+db.relayWhisperTarget = ""
+assert(channels.Match(db, "CHAT_MSG_WHISPER", "Any Player") == 12)
 assert(channels.Match(db, "CHAT_MSG_BN_WHISPER", "Sample") == nil)
 
 GetChannelList = function() return 1, "Общий", false, 2, "Торговля", false, 4, "Выключен", true end
