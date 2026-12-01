@@ -8,13 +8,12 @@ using RuneLingo.Core;
 
 namespace RuneLingo.Companion;
 
-internal sealed class MainWindow : Form
+internal sealed partial class MainWindow : Form
 {
     private const int DraftHotkeyId = 1;
     private const int SuggestedChatBytes = 255;
     private const int PixelRelayPollMs = 30;
     private const string OverlayFontSettingsFile = "chat-font.json";
-    private static readonly bool Russian = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ru";
     private static readonly IReadOnlyList<(string Name, string RussianName)> Languages = TranslationLanguages.All;
 
     private readonly OllamaTranslator ollama;
@@ -34,7 +33,6 @@ internal sealed class MainWindow : Form
     private readonly TextBox resultText = Editor(true);
     private readonly ComboBox languages = Combo();
     private readonly ComboBox incomingLanguages = Combo();
-    private readonly ComboBox models = Combo();
     private readonly CaptureHistoryView messages = new();
     private readonly CheckBox autoTranslate = new()
     {
@@ -48,7 +46,6 @@ internal sealed class MainWindow : Form
     };
     private readonly Label engineStatus = Caption("");
     private readonly Label translationStatus = Caption("");
-    private readonly Label modelStatus = Caption("");
     private readonly Label captureStatus = Caption(T("Захват выключен.", "Capture is off."));
     private readonly Label exportStatus = Caption("");
     private readonly Label overlayStatus = Caption("");
@@ -57,9 +54,6 @@ internal sealed class MainWindow : Form
     private readonly Button copyButton = Action(T("Копировать для WoW", "Copy for WoW"));
     private readonly Button overlayButton = Action(T("Включить оверлей", "Enable overlay"));
     private readonly Button placeOverlay = Action(T("Разместить", "Position"));
-    private readonly Button reloadButton = Action(T("Обновить список", "Refresh list"));
-    private readonly Button downloadButton = Action(T("Скачать Qwen3 4B Instruct", "Download Qwen3 4B Instruct"), true);
-    private readonly Button cancelDownloadButton = Action(T("Отменить", "Cancel"));
     private readonly Button stopCaptureButton = Action(T("Остановить", "Stop"));
     private readonly Button useMessageButton = Action(T("В переводчик", "Use in translator"), true);
     private readonly Button exportHistoryButton = Action(T("Экспорт истории…", "Export history…"));
@@ -75,7 +69,6 @@ internal sealed class MainWindow : Form
     private string? gameDraftPreview;
     private (RelayDraft Draft, string Translation)? gameDraftResult;
     private CancellationTokenSource? automaticSession;
-    private CancellationTokenSource? downloadRequest;
     private CaptureSource? captureSource;
     private DateTime? lastCaptureBatchAt;
     private TranslationOverlay? overlay;
@@ -85,8 +78,6 @@ internal sealed class MainWindow : Form
     private string currentTranslation = "";
     private bool draftHotkeyRegistered;
     private bool draftHotkeyFailed;
-    private bool modelsReady;
-    private bool refreshing;
     private bool reading;
     private bool exporting;
     private bool closed;
@@ -182,23 +173,6 @@ internal sealed class MainWindow : Form
             (translationStatus, null));
     }
 
-    private Panel BuildModels()
-    {
-        models.Width = 290;
-        models.AccessibleName = T("Активная модель", "Active model");
-        reloadButton.Click += async (_, _) => await RefreshModelsAsync();
-        models.SelectedIndexChanged += (_, _) => UpdateControls();
-        downloadButton.Click += async (_, _) => await DownloadAsync();
-        cancelDownloadButton.Click += (_, _) => downloadRequest?.Cancel();
-        return Page(
-            (Caption(T("Активная локальная модель", "Active local model")), null),
-            (Row(models, reloadButton), null),
-            (Caption(T("Рекомендуемая модель · Qwen3 4B Instruct · около 2,5 ГБ",
-                "Recommended model · Qwen3 4B Instruct · about 2.5 GB")), null),
-            (Row(downloadButton, cancelDownloadButton), null),
-            (modelStatus, null));
-    }
-
     private Panel BuildCapture()
     {
         var choose = Action(T("Выбрать WoWChatLog.txt", "Choose WoWChatLog.txt"));
@@ -251,45 +225,6 @@ internal sealed class MainWindow : Form
         captureNav.ForeColor = ReferenceEquals(target, captureView) ? Theme.Gold : Theme.Foreground;
     }
 
-    private async Task RefreshModelsAsync()
-    {
-        if (refreshing || closed)
-            return;
-
-        refreshing = true;
-        modelsReady = false;
-        UpdateControls();
-        var selected = (models.SelectedItem as ModelOption)?.Model.Name;
-        try
-        {
-            var installed = await ollama.ListModelsAsync(lifetime.Token);
-            if (closed) return;
-            models.Items.Clear();
-            foreach (var model in installed)
-                models.Items.Add(new ModelOption(model));
-            var preferred = Array.FindIndex(installed, entry => entry.Name == selected);
-            if (preferred < 0)
-                preferred = Array.FindIndex(installed, entry => entry.Name == OllamaTranslator.RecommendedModel);
-            models.SelectedIndex = preferred >= 0 || installed.Length == 0 ? preferred : 0;
-            modelsReady = true;
-            modelStatus.Text = installed.Length == 0
-                ? T("Скачайте рекомендованную модель или установите другую в Ollama.",
-                    "Download the recommended model or install another one in Ollama.")
-                : T("Ollama подключена.", "Ollama is connected.");
-        }
-        catch (Exception error) when (IsServiceError(error))
-        {
-            if (closed) return;
-            modelStatus.Text = T("Запустите Ollama и обновите список моделей.",
-                "Start Ollama and refresh the model list.");
-        }
-        finally
-        {
-            refreshing = false;
-            UpdateControls();
-        }
-    }
-
     private async Task TranslateAsync()
     {
         if (!translateButton.Enabled || models.SelectedItem is not ModelOption active)
@@ -329,43 +264,6 @@ internal sealed class MainWindow : Form
         finally
         {
             translationRequest = null;
-            UpdateControls();
-        }
-    }
-
-    private async Task DownloadAsync()
-    {
-        if (!downloadButton.Enabled)
-            return;
-
-        using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
-        downloadRequest = request;
-        modelStatus.Text = T("Подготовка загрузки…", "Preparing download…");
-        UpdateControls();
-        try
-        {
-            var progress = new Progress<ModelDownload>(update =>
-            {
-                if (closed || downloadRequest != request || request.IsCancellationRequested)
-                    return;
-                modelStatus.Text = update.Total > 0
-                    ? T("Загрузка слоя", "Downloading layer") + $" · {Math.Clamp((double)update.Completed / update.Total, 0, 1):P0}"
-                    : T("Загрузка и проверка модели…", "Downloading and verifying the model…");
-            });
-            await ollama.DownloadAsync(progress, request.Token);
-            await RefreshModelsAsync();
-        }
-        catch (Exception error) when (IsServiceError(error))
-        {
-            if (closed) return;
-            modelStatus.Text = request.IsCancellationRequested
-                ? T("Загрузка отменена.", "Download canceled.")
-                : T("Загрузка не завершилась. Проверьте Ollama, сеть и свободное место.",
-                    "Download failed. Check Ollama, the network, and free disk space.");
-        }
-        finally
-        {
-            downloadRequest = null;
             UpdateControls();
         }
     }
@@ -989,7 +887,7 @@ internal sealed class MainWindow : Form
         engineStatus.Text = refreshing ? T("Поиск локального AI-движка…", "Checking the local AI engine…")
             : !modelsReady ? T("Локальный AI недоступен", "Local AI unavailable")
             : active is null ? T("Ожидает выбора модели", "Waiting for a model")
-            : $"Ollama · {active.Model.Name}";
+            : $"Ollama · {active.DisplayName}";
         translateButton.Enabled = translationRequest is null && modelsReady && active is not null &&
             !string.IsNullOrWhiteSpace(sourceText.Text) && sourceText.TextLength <= OllamaTranslator.MaxTextLength;
         sourceText.ReadOnly = translationRequest is not null;
@@ -1000,10 +898,7 @@ internal sealed class MainWindow : Form
         overlayButton.Enabled = placeOverlay.Enabled = !addonControlsOverlay;
         overlayButton.Text = addonControlsOverlay ? T("Оверлей в аддоне", "Overlay in addon")
             : manualOverlayEnabled ? T("Выключить оверлей", "Disable overlay") : T("Включить оверлей", "Enable overlay");
-        reloadButton.Enabled = !refreshing && downloadRequest is null;
-        downloadButton.Enabled = modelsReady && !refreshing && downloadRequest is null &&
-            !models.Items.OfType<ModelOption>().Any(option => option.Model.Name == OllamaTranslator.RecommendedModel);
-        cancelDownloadButton.Visible = downloadRequest is not null;
+        UpdateModelControls(active);
         stopCaptureButton.Enabled = captureSource is not null;
         autoTranslate.Enabled = modelsReady && active is not null;
         useMessageButton.Enabled = translationRequest is null && messages.SelectedMessage is not null;
@@ -1120,8 +1015,4 @@ internal sealed class MainWindow : Form
     private static extern bool UnregisterHotKey(nint window, int id);
 
     private sealed record CaptureSource(string Name, IChatCapture Provider);
-    private sealed record ModelOption(LocalModel Model)
-    {
-        public override string ToString() => $"{Model.Name} · {Model.Size / 1_000_000_000d:0.0} GB";
-    }
 }

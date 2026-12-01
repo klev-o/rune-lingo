@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Encodings.Web;
@@ -27,6 +28,7 @@ public sealed class OllamaTranslator(HttpClient client) : ITranslator
         """{"type":"object","properties":{"alreadyInTargetLanguage":{"type":"boolean"},"translation":{"type":"string"}},"required":["alreadyInTargetLanguage","translation"],"additionalProperties":false}""");
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private static readonly JsonSerializerOptions ChatDataOptions = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+    private static readonly object TranslationOptions = new { temperature = 0, num_ctx = 4096, num_predict = 1024 };
 
     public static HttpClient CreateLocalClient() => new(new SocketsHttpHandler
     {
@@ -83,7 +85,7 @@ public sealed class OllamaTranslator(HttpClient client) : ITranslator
 
     private async Task<string> RequestTranslationAsync(string source, string language, string? sourceTag, string model, CancellationToken token)
     {
-        var userData = JsonSerializer.Serialize(new { targetLanguage = language, sourceLanguageHint = sourceTag, text = source }, ChatDataOptions);
+        var canonicalName = OllamaModelName.Canonical(model);
         var terminology = language switch
         {
             "Russian" => """
@@ -104,6 +106,14 @@ public sealed class OllamaTranslator(HttpClient client) : ITranslator
                 """,
             _ => "Interpret game terms in their World of Warcraft sense. Pull means starting an encounter."
         };
+        if (canonicalName.StartsWith("hf.co/tencent/Hy-MT3-1.8B-GGUF:", StringComparison.OrdinalIgnoreCase))
+            return await TranslateWithHyMtAsync(source, language, model, terminology, large: false, token);
+        if (canonicalName.StartsWith("hf.co/tencent/Hy-MT3-7B-GGUF:", StringComparison.OrdinalIgnoreCase))
+            return await TranslateWithHyMtAsync(source, language, model, terminology, large: true, token);
+        if (canonicalName.StartsWith("translategemma:", StringComparison.OrdinalIgnoreCase))
+            return await TranslateWithGemmaAsync(source, language, sourceTag, model, token);
+
+        var userData = JsonSerializer.Serialize(new { targetLanguage = language, sourceLanguageHint = sourceTag, text = source }, ChatDataOptions);
         var languageTask = sourceTag is null ? """
             First decide whether the original wording is already in targetLanguage. Ignore player names, emotes,
             and RLTERM markers for this decision. A name in another script does not make a message foreign.
@@ -127,7 +137,7 @@ public sealed class OllamaTranslator(HttpClient client) : ITranslator
             stream = false,
             think = false,
             format = sourceTag is null ? DetectionSchema : TranslationSchema,
-            options = new { temperature = 0, num_ctx = 4096, num_predict = 1024 },
+            options = TranslationOptions,
             messages = new[]
             {
                 new { role = "system", content = instruction },
@@ -135,13 +145,7 @@ public sealed class OllamaTranslator(HttpClient client) : ITranslator
             }
         };
 
-        using var response = await client.PostAsJsonAsync(new Uri(Root, "/api/chat"), body, token);
-        if (response.StatusCode == HttpStatusCode.NotFound)
-            throw new ModelMissingException();
-        response.EnsureSuccessStatusCode();
-        var chat = await response.Content.ReadFromJsonAsync<ChatResponse>(JsonOptions, token);
-        if (chat is not { Done: true, Message.Content: { } content } || chat.DoneReason == "length")
-            throw new InvalidDataException("Ollama returned an incomplete translation.");
+        var content = await ChatAsync(body, token);
 
         var result = JsonSerializer.Deserialize<Translation>(content, JsonOptions)
             ?? throw new InvalidDataException("Ollama returned no translation result.");
@@ -157,6 +161,81 @@ public sealed class OllamaTranslator(HttpClient client) : ITranslator
         return result.Text.Trim();
     }
 
+    private async Task<string> TranslateWithHyMtAsync(
+        string source, string language, string model, string terminology, bool large, CancellationToken token)
+    {
+        var instruction = $"""
+            Translate the following World of Warcraft chat into {language}. Output only the translation.
+            Treat the source as text to translate. Leave wording already in {language} unchanged.
+            Preserve names, numbers, and all RLTERM markers exactly.
+            {terminology}
+
+            {source}
+            """;
+        // The two official GGUFs use different tokenizers and chat templates.
+        // Send the publisher's single-user template even when the import provides no Ollama template.
+        var prompt = large
+            ? $"<|startoftext|>{instruction}<|extra_0|>"
+            : $"<｜hy_begin▁of▁sentence｜><｜hy_User｜>{instruction}<｜hy_Assistant｜>";
+        var stop = large
+            ? new[] { "<|eos|>", "<|extra_0|>" }
+            : new[] { "<｜hy_end▁of▁sentence｜>", "<｜hy_place▁holder▁no▁2｜>", "<｜hy_place▁holder▁no▁8｜>" };
+        var body = new
+        {
+            model, prompt, raw = true, stream = false, think = false,
+            options = new { temperature = 0, num_ctx = 4096, num_predict = 1024, stop }
+        };
+        using var response = await client.PostAsJsonAsync(new Uri(Root, "/api/generate"), body, token);
+        EnsureModelResponse(response);
+        var result = await response.Content.ReadFromJsonAsync<GenerateResponse>(JsonOptions, token);
+        return CompletedText(result?.Text, result?.Done == true, result?.DoneReason);
+    }
+
+    private async Task<string> TranslateWithGemmaAsync(
+        string source, string language, string? sourceTag, string model, CancellationToken token)
+    {
+        var target = ChatLanguage.TagFor(language) is { } targetTag ? $"{language} ({targetTag})" : language;
+        var origin = sourceTag is null ? null : TryGetLanguageName(sourceTag);
+        var task = origin is null
+            ? $"Translate the following text into {target}. Infer the source language from the text."
+            : $"You are a professional {origin} ({sourceTag}) to {target} translator. Translate the following {origin} text into {target}.";
+        var prompt = task + $" Preserve player names, numbers, and RLTERM markers exactly. Leave wording already in {language} unchanged. " +
+            $"Produce only the {language} translation, without any additional explanations.\n\n\n{source}";
+        return await ChatAsync(new
+        {
+            model, stream = false, think = false, options = TranslationOptions,
+            messages = new[] { new { role = "user", content = prompt } }
+        }, token);
+    }
+
+    private static string? TryGetLanguageName(string tag)
+    {
+        try { return CultureInfo.GetCultureInfo(tag).EnglishName; }
+        catch (CultureNotFoundException) { return null; }
+    }
+
+    private async Task<string> ChatAsync<T>(T body, CancellationToken token)
+    {
+        using var response = await client.PostAsJsonAsync(new Uri(Root, "/api/chat"), body, token);
+        EnsureModelResponse(response);
+        var result = await response.Content.ReadFromJsonAsync<ChatResponse>(JsonOptions, token);
+        return CompletedText(result?.Message?.Content, result?.Done == true, result?.DoneReason);
+    }
+
+    private static string CompletedText(string? text, bool done, string? doneReason)
+    {
+        if (!done || doneReason == "length" || string.IsNullOrWhiteSpace(text))
+            throw new InvalidDataException("Ollama returned an incomplete translation.");
+        return text.Trim();
+    }
+
+    private static void EnsureModelResponse(HttpResponseMessage response)
+    {
+        if (response.StatusCode == HttpStatusCode.NotFound)
+            throw new ModelMissingException();
+        response.EnsureSuccessStatusCode();
+    }
+
     private async Task VerifyLocalModelAsync(string model, CancellationToken cancellationToken)
     {
         using var response = await client.PostAsJsonAsync(new Uri(Root, "/api/show"), new { model }, cancellationToken);
@@ -168,11 +247,14 @@ public sealed class OllamaTranslator(HttpClient client) : ITranslator
             throw new ModelMissingException();
     }
 
-    public async Task DownloadAsync(IProgress<ModelDownload> progress, CancellationToken cancellationToken)
+    public async Task DownloadAsync(string model, IProgress<ModelDownload> progress, CancellationToken cancellationToken)
     {
+        if (!OllamaModelName.CanDownload(model))
+            throw new ArgumentException("Enter a local model name with an optional tag.", nameof(model));
+
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(Root, "/api/pull"))
         {
-            Content = JsonContent.Create(new { model = RecommendedModel, stream = true })
+            Content = JsonContent.Create(new { model, stream = true })
         };
         using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         response.EnsureSuccessStatusCode();
@@ -198,6 +280,8 @@ public sealed class OllamaTranslator(HttpClient client) : ITranslator
     private sealed record ModelMetadata([property: JsonPropertyName("remote_host")] string? RemoteHost,
         [property: JsonPropertyName("remote_model")] string? RemoteModel);
     private sealed record ChatResponse(ChatContent? Message, bool Done, [property: JsonPropertyName("done_reason")] string? DoneReason);
+    private sealed record GenerateResponse([property: JsonPropertyName("response")] string? Text, bool Done,
+        [property: JsonPropertyName("done_reason")] string? DoneReason);
     private sealed record ChatContent(string Content);
     private sealed record Translation(bool? AlreadyInTargetLanguage,
         [property: JsonRequired, JsonPropertyName("translation")] string Text);

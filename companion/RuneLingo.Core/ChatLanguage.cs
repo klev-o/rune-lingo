@@ -44,7 +44,7 @@ public static partial class ChatLanguage
             return (true, null);
 
         var samples = string.Join(' ', words).Normalize();
-        var targetTag = LanguageTags.GetValueOrDefault(targetLanguage);
+        var targetTag = TagFor(targetLanguage);
         var replyTags = CommonReplies.Where(entry => entry.Value.Contains(samples, StringComparer.OrdinalIgnoreCase))
             .Select(entry => entry.Key).ToArray();
         if (replyTags.Contains(targetTag))
@@ -73,6 +73,8 @@ public static partial class ChatLanguage
         var sameLanguage = targetTag is not null && targetTag.Equals(sourceTag, StringComparison.OrdinalIgnoreCase);
         return (sameLanguage, sourceTag);
     }
+
+    internal static string? TagFor(string language) => LanguageTags.GetValueOrDefault(language);
 
     private static bool IsCyrillic(char letter) => letter is >= '\u0400' and <= '\u052f';
 

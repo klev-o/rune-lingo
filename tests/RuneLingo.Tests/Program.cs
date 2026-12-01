@@ -47,6 +47,7 @@ var tests = new (string Name, Func<Task> Run)[]
     ("Automatic source language and preserving chat in the target language", TestLanguageSelectionAsync),
     ("WoW named item colors and visible link labels", TestWowMarkupAsync),
     ("Ollama model listing, cloud exclusion and pull progress", TestModelsAsync),
+    ("Translation prompts for Hy-MT3 and TranslateGemma", TestSpecializedModelsAsync),
     ("Ollama cancellation, missing model and remote model alias", TestErrorsAsync)
 };
 var failed = 0;
@@ -457,28 +458,82 @@ static async Task TestLanguageSelectionAsync()
 
 static async Task TestModelsAsync()
 {
-    using var http = new HttpClient(new TestHttp((request, _) =>
+    var pulls = new List<string>();
+    using var http = new HttpClient(new TestHttp(async (request, token) =>
     {
         if (request.RequestUri?.AbsolutePath == "/api/tags")
         {
-            return Task.FromResult(Response(new { models = new[]
+            return Response(new { models = new[]
             {
                 new { name = "gpt-oss:120b-cloud", size = 1L },
                 new { name = "qwen3:4b-instruct", size = 2500000000L }
-            } }));
+            } });
         }
         Require(request.RequestUri?.AbsolutePath == "/api/pull", "Model pull endpoint");
-        return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        var body = await request.Content!.ReadFromJsonAsync<JsonElement>(cancellationToken: token);
+        Require(body.GetProperty("stream").GetBoolean(), "Pull progress is streamed");
+        pulls.Add(body.GetProperty("model").GetString()!);
+        return new HttpResponseMessage(HttpStatusCode.OK)
         {
             Content = new StringContent("{\"status\":\"downloading\",\"completed\":7,\"total\":10}\n{\"status\":\"success\"}\n")
-        });
+        };
     }));
     var ollama = new OllamaTranslator(http);
     Require((await ollama.ListModelsAsync(default)).Single().Name == OllamaTranslator.RecommendedModel, "Only local models");
     var progress = new InlineProgress<ModelDownload>();
-    await ollama.DownloadAsync(progress, default);
+    await ollama.DownloadAsync(OllamaModelName.HyMtSmall, progress, default);
     Require(progress.Items.SequenceEqual([new ModelDownload("downloading", 7, 10), new ModelDownload("success", 0, 0)]),
         "NDJSON download progress");
+    const string customModel = "custom/model:tag";
+    await ollama.DownloadAsync(customModel, new InlineProgress<ModelDownload>(), default);
+    await ThrowsAsync<ArgumentException>(() => ollama.DownloadAsync("gpt-oss:120b-cloud", progress, default));
+    await ThrowsAsync<ArgumentException>(() => ollama.DownloadAsync("https://example.com/model", progress, default));
+    Require(pulls.SequenceEqual([OllamaModelName.HyMtSmall, customModel]), "Pull the requested local model only");
+    Require(OllamaModelName.Matches("registry.ollama.ai/library/qwen3:latest", "qwen3"), "Match the default namespace and tag");
+    Require(OllamaModelName.Matches(OllamaModelName.HyMtSmall, OllamaModelName.HyMtSmall.ToLowerInvariant()), "Match installed HF case");
+    Require(!OllamaModelName.Matches("qwen3:0.6b", "qwen3:4b-instruct"), "Keep different versions separate");
+}
+
+static async Task TestSpecializedModelsAsync()
+{
+    const string item = "|cnIQ3:|Hitem:22318|h[Длинный лук Мальдена]|h|r";
+    var generations = 0;
+    using var http = new HttpClient(new TestHttp(async (request, token) =>
+    {
+        if (request.RequestUri?.AbsolutePath == "/api/show")
+            return Response(new { capabilities = new[] { "completion" } });
+        var body = await request.Content!.ReadFromJsonAsync<JsonElement>(cancellationToken: token);
+        var model = body.GetProperty("model").GetString();
+        generations++;
+        if (model == OllamaModelName.TranslateGemma)
+        {
+            Require(request.RequestUri?.AbsolutePath == "/api/chat", "TranslateGemma uses a chat template");
+            var messages = body.GetProperty("messages");
+            var prompt = messages[0].GetProperty("content").GetString()!;
+            Require(messages.GetArrayLength() == 1 && messages[0].GetProperty("role").GetString() == "user", "One user prompt for TranslateGemma");
+            Require(prompt.Contains("Russian (ru) to Ukrainian (uk)") && prompt.EndsWith("\n\n\nПривет!"), "Use detected source and target tags");
+            Require(!body.TryGetProperty("format", out _), "Receive a plain translation");
+            return Response(new { done = true, message = new { content = "Привіт!" } });
+        }
+
+        Require(request.RequestUri?.AbsolutePath == "/api/generate" && body.GetProperty("raw").GetBoolean(), "Hy-MT3 uses a raw template");
+        var hyPrompt = body.GetProperty("prompt").GetString()!;
+        var correctTemplate = model == OllamaModelName.HyMtSmall
+            ? hyPrompt.StartsWith("<｜hy_begin▁of▁sentence｜><｜hy_User｜>") && hyPrompt.EndsWith("<｜hy_Assistant｜>")
+            : hyPrompt.StartsWith("<|startoftext|>") && hyPrompt.EndsWith("<|extra_0|>");
+        Require(correctTemplate, "Use the template specific to each Hy-MT3 model");
+        Require(hyPrompt.Contains("into Russian") && hyPrompt.Contains("WTB = куплю") &&
+            hyPrompt.Contains("WTB RLTERM0END, проверка"), "Target language, WoW glossary and protected link");
+        return Response(new { done = true, response = "Куплю RLTERM0END, проверка" });
+    }));
+    var ollama = new OllamaTranslator(http);
+    foreach (var model in new[] { OllamaModelName.HyMtSmall, OllamaModelName.HyMtLarge })
+        Require(await ollama.TranslateAsync($"WTB {item}, проверка", "Russian", model, default) == $"Куплю {item}, проверка",
+            "Restore an exact game link after Hy-MT3");
+    Require(await ollama.TranslateAsync("Привет!", "Ukrainian", OllamaModelName.TranslateGemma, default) == "Привіт!",
+        "TranslateGemma returns plain text");
+    Require(await ollama.TranslateAsync("Привіт!", "Ukrainian", OllamaModelName.TranslateGemma, default) == "Привіт!" &&
+        generations == 3, "Preserve text already in the target language");
 }
 
 static async Task TestErrorsAsync()
