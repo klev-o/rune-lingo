@@ -29,6 +29,12 @@ if (args is ["--ollama-smoke"])
         var translated = await ollama.TranslateAsync(message.Text, "Russian", model.Name, default);
         Require(translated.Any(character => character is >= 'А' and <= 'я'), "Expected a Russian translation.");
         Console.WriteLine($"{model.Name}: {message.Text} → {translated}");
+
+        const string draft = "Как сказать, что я хочу есть?";
+        var translatedDraft = await ollama.TranslateAsync(draft, "English", model.Name, default);
+        Require(translatedDraft.StartsWith("How ", StringComparison.OrdinalIgnoreCase) && translatedDraft.EndsWith('?'),
+            $"Expected the full question, got: {translatedDraft}");
+        Console.WriteLine($"{model.Name}: {draft} → {translatedDraft}");
     }
     finally
     {
@@ -337,6 +343,8 @@ static async Task TestTranslationAsync()
         Require(body.GetProperty("think").ValueKind == JsonValueKind.False, "Translation without thinking");
         var messages = body.GetProperty("messages");
         Require(messages[0].GetProperty("role").GetString() == "system", "Separate prompt from user text");
+        Require(messages[0].GetProperty("content").GetString()!.Contains("Translate the entire source as written"),
+            "Ask for every clause, including a question asking how to say something");
         var content = messages[1].GetProperty("content").GetString()!;
         using var source = JsonDocument.Parse(content);
         Require(source.RootElement.GetProperty("targetLanguage").GetString() == "Russian", "Target language");
