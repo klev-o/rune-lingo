@@ -1,0 +1,42 @@
+name: Check CurseForge configuration
+
+on:
+  workflow_dispatch:
+    inputs:
+      game_version:
+        description: WoW Forever game version to look up
+        type: string
+        default: '1.60.1'
+
+permissions: {}
+
+jobs:
+  lookup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Look up CurseForge game version IDs
+        shell: pwsh
+        env:
+          CURSEFORGE_API_TOKEN: ${{ secrets.CURSEFORGE_API_TOKEN }}
+          GAME_VERSION: ${{ inputs.game_version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ([string]::IsNullOrWhiteSpace($env:CURSEFORGE_API_TOKEN)) {
+            throw 'Add the CURSEFORGE_API_TOKEN repository secret.'
+          }
+          if ($env:GAME_VERSION -notmatch '^\d+\.\d+\.\d+$') {
+            throw 'Enter a game version such as 1.60.1.'
+          }
+          try {
+            $versions = Invoke-RestMethod 'https://wow.curseforge.com/api/game/versions' `
+              -Headers @{ 'X-Api-Token' = $env:CURSEFORGE_API_TOKEN } -MaximumRedirection 0 -TimeoutSec 30
+          } catch {
+            $status = $_.Exception.Response.StatusCode
+            throw "Could not read CurseForge game versions. HTTP status: $status"
+          }
+          $matches = @($versions | Where-Object { $_.name -eq $env:GAME_VERSION -and [long]$_.id -gt 0 })
+          if (!$matches.Count) { throw 'No matching game version in the CurseForge response.' }
+          foreach ($item in $matches) {
+            "WoW $env:GAME_VERSION · version ID $([long]$item.id) · version type ID $([long]$item.gameVersionTypeID)" |
+              Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          }
