@@ -453,6 +453,7 @@ static async Task TestGlossaryAsync()
 {
     var requests = new List<string>();
     var dropMarker = false;
+    var portalResponse = "";
     using var http = new HttpClient(new TestHttp(async (request, token) =>
     {
         if (request.RequestUri?.AbsolutePath == "/api/show")
@@ -477,6 +478,13 @@ static async Task TestGlossaryAsync()
             Require(reference.Contains("WTB = куплю"), "Retain the glossary when retrying without markers");
             translated = "куплю рецепт";
         }
+        else if (text == "RLGLOSS0END порт в дарнас")
+        {
+            Require(reference.Contains("порт = portal"), "Resolve the portal abbreviation in a trade request");
+            translated = portalResponse;
+        }
+        else if (text == "куплю порт в дарнас")
+            translated = "Want to buy a portal to Darnassus.";
         else if (text == "prewtbpost and frobnicate")
         {
             Require(!reference.Contains("WTB =") && !reference.Contains("куплю"), "Whole-word boundaries");
@@ -514,6 +522,15 @@ static async Task TestGlossaryAsync()
     dropMarker = true;
     Require(await ollama.TranslateAsync("WTB the recipe", "Russian", model, default) == "куплю рецепт", "Fallback when a model drops a marker");
     Require(requests.TakeLast(2).SequenceEqual(["RLGLOSS0END the recipe", "WTB the recipe"]), "One retry when markers are missing");
+    foreach (var duplicate in new[] { "Want to buy, Darnassus", "WTB a portal to Darnassus",
+        "stands for WTB a portal to Darnassus", "means want to buy a portal to Darnassus" })
+    {
+        portalResponse = $"RLGLOSS0END {duplicate}";
+        Require(await ollama.TranslateAsync("куплю порт в дарнас", "English", model, default) == "Want to buy a portal to Darnassus.",
+            "Retry when the model repeats the wording of a marker");
+        Require(requests.TakeLast(2).SequenceEqual(["RLGLOSS0END порт в дарнас", "куплю порт в дарнас"]),
+            "Retry a repeated substitution once without markers");
+    }
 
     var queue = new TranslationQueue(ollama, () => ollama.Glossary.Revision);
     Require(await queue.TranslateAsync("LFM", "Russian", model, true, default) == "ищем игроков", "Cache built-in output");

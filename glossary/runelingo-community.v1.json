@@ -16057,6 +16057,11 @@
             "портале",
             "порталом",
             "порталы",
+            "порт",
+            "порта",
+            "порту",
+            "портом",
+            "порты",
             "портануть",
             "портни",
             "портните"
@@ -16080,7 +16085,31 @@
             "portale"
           ]
         }
-      }
+      },
+      "guards": [
+        {
+          "language": "ru",
+          "forms": ["порт", "порта", "порту", "портом", "порты"],
+          "requiresAny": ["wtb", "wts", "area.darnassus", "area.ironforge", "area.stormwind", "area.orgrimmar", "area.undercity", "area.thunder-bluff"]
+        }
+      ],
+      "usage": [
+        {
+          "from": "ru",
+          "to": "en",
+          "note": "«Порт» в объявлении о телепортации означает portal. «Порт в город» — a portal to the city. Сохрани, покупает игрок услугу или предлагает её.",
+          "examples": [
+            {
+              "source": "куплю порт в огри",
+              "translation": "Want to buy a portal to Orgrimmar."
+            },
+            {
+              "source": "продам порт в стальгорн",
+              "translation": "Selling a portal to Ironforge."
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "group.bank",
@@ -18742,6 +18771,25 @@
       "excludedHints": ["quest.daily"],
       "reference": "daily quests",
       "criterion": "Самостоятельное выражение сохраняет множественное число."
+    },
+    {
+      "id": "buy-darnassus-portal",
+      "from": "ru",
+      "to": "en",
+      "source": "куплю порт в дарнас",
+      "expectedHints": ["wtb", "group.portal", "area.darnassus"],
+      "reference": "WTB a portal to Darnassus.",
+      "criterion": "Упомянуть покупку один раз, сохранить услугу и город назначения."
+    },
+    {
+      "id": "literal-seaport",
+      "from": "ru",
+      "to": "en",
+      "source": "порт закрыт для кораблей",
+      "expectedHints": [],
+      "excludedHints": ["group.portal"],
+      "reference": "The port is closed to ships.",
+      "criterion": "Корабельный порт сохраняет обычное значение."
     }
   ],
   "ambiguities": [

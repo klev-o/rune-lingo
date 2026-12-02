@@ -195,7 +195,8 @@ public sealed class WowGlossary
             var importance = hit.Ambiguity is not null ? 3 : hit.Text.Any(char.IsWhiteSpace) ? 2 :
                 hit.Text.Any(char.IsUpper) && !hit.Text.Any(char.IsLower) ? 1 : 0;
             matches.Add(new GlossaryMatch(hit.Index, hit.Text, alreadyNative ? hit.Text : output.Translation,
-                !alreadyNative && chosen.Entry.ExactInSentences && separate, Importance: importance));
+                !alreadyNative && chosen.Entry.ExactInSentences && separate, Importance: importance,
+                OutputAliases: output.Aliases));
         }
         var terms = new List<GlossaryMatch>();
         var next = 0;
@@ -367,5 +368,6 @@ public sealed class WowGlossary
     }
 }
 
-internal sealed record GlossaryMatch(int Index, string Text, string Translation, bool Exact, bool Preserve = false, int Importance = 0);
+internal sealed record GlossaryMatch(int Index, string Text, string Translation, bool Exact, bool Preserve = false,
+    int Importance = 0, string[]? OutputAliases = null);
 internal sealed record GlossaryAnalysis(GlossaryMatch[] Terms, string[] Notes, GlossaryExample[] Examples, IReadOnlySet<string> RecognizedIds);
