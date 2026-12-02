@@ -14,7 +14,7 @@ public static partial class ChatLanguage
 
     private static readonly Dictionary<string, string[]> CommonReplies = new()
     {
-        ["ru"] = ["спасибо", "привет", "пожалуйста", "понял", "поняла", "хорошо", "давай", "го"],
+        ["ru"] = ["спасибо", "привет", "пожалуйста", "понял", "поняла", "хорошо", "давай", "го", "ку", "пон"],
         ["uk"] = ["дякую", "привіт", "гаразд", "давай"],
         ["en"] = ["thanks", "hello", "thank you"],
         ["de"] = ["danke", "dankeschön", "vielen dank"],

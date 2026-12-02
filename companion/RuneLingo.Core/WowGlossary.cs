@@ -192,7 +192,7 @@ public sealed class WowGlossary
             var end = hit.Index + hit.Text.Length;
             var separate = (hit.Index == 0 || !char.IsLetterOrDigit(source[hit.Index - 1])) &&
                 (end == source.Length || !char.IsLetterOrDigit(source[end]));
-            var importance = hit.Ambiguity is not null ? 3 : hit.Text.Any(char.IsWhiteSpace) ? 2 :
+            var importance = hit.Ambiguity is not null || chosen.MatchingGuards().Any() ? 3 : hit.Text.Any(char.IsWhiteSpace) ? 2 :
                 hit.Text.Any(char.IsUpper) && !hit.Text.Any(char.IsLower) ? 1 : 0;
             matches.Add(new GlossaryMatch(hit.Index, hit.Text, alreadyNative ? hit.Text : output.Translation,
                 !alreadyNative && chosen.Entry.ExactInSentences && separate, Importance: importance,
@@ -358,10 +358,12 @@ public sealed class WowGlossary
 
     private sealed record Candidate(GlossaryEntry Entry, string Tag, string Form, int Priority)
     {
+        public IEnumerable<GlossaryGuard> MatchingGuards() => Entry.Guards.Where(guard => guard.Language == Tag &&
+            guard.Forms.Any(form => Normalize(form).Equals(Form, StringComparison.OrdinalIgnoreCase)));
+
         public bool Eligible(HashSet<string> facts, bool requireGuard = false)
         {
-            var applicable = Entry.Guards.Where(guard => guard.Language == Tag &&
-                guard.Forms.Any(form => Normalize(form).Equals(Form, StringComparison.OrdinalIgnoreCase))).ToArray();
+            var applicable = MatchingGuards().ToArray();
             return applicable.Length == 0 ? !requireGuard :
                 applicable.Any(guard => guard.RequiresAny.Any(facts.Contains));
         }

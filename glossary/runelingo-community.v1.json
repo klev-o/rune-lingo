@@ -8357,7 +8357,11 @@
             "инчантера",
             "инчантеры",
             "енчантер",
-            "енчантера"
+            "енчантера",
+            "чантер",
+            "чантера",
+            "чантеры",
+            "чантеров"
           ]
         },
         "de": {
@@ -8467,7 +8471,10 @@
             "енчант",
             "чары",
             "чарами",
-            "чар"
+            "чар",
+            "чарки",
+            "чарку",
+            "чарок"
           ]
         },
         "de": {
@@ -8577,7 +8584,13 @@
             "заэнчантить",
             "заэнчантил",
             "инчанчу",
-            "инчантить"
+            "инчантить",
+            "чарю",
+            "чарим",
+            "зачарю",
+            "зачарим",
+            "чарить",
+            "почарить"
           ]
         },
         "de": {
@@ -8603,8 +8616,12 @@
         {
           "from": "ru",
           "to": "en",
-          "note": "«Энчанчу», «делаю чары» и «наложу чары» могут быть предложением услуги.",
+          "note": "«Энчанчу», «делаю чары» и «наложу чары» могут быть предложением услуги. Чарю или зачарю — предложение услуги. Сохраняй все варианты отдельно, не переноси цену, стат или бонус на другой слот.",
           "examples": [
+            {
+              "source": "чарю: перчатки +5 ловкости (2г), плащ +3 духа (1г), ваши реги и чаевые",
+              "translation": "Offering enchants: gloves +5 agility (2g), cloak +3 spirit (1g). Your mats plus a tip."
+            },
             {
               "source": "делаю чары на щиты, маты ваши",
               "translation": "Offering shield enchants. Your mats."
@@ -9545,7 +9562,9 @@
             "на чай",
             "за чай",
             "типну",
-            "типсы"
+            "типсы",
+            "чай",
+            "чаёк"
           ]
         },
         "de": {
@@ -9560,7 +9579,24 @@
             "napiwki"
           ]
         }
-      }
+      },
+      "guards": [
+        {
+          "language": "ru",
+          "forms": [
+            "чай",
+            "чаёк"
+          ],
+          "requiresAny": [
+            "trade.enchanter",
+            "trade.enchant-verb",
+            "trade.enchant-noun",
+            "trade.craft",
+            "trade.my-mats",
+            "trade.your-mats"
+          ]
+        }
+      ]
     },
     {
       "id": "trade.craft",
@@ -12232,7 +12268,12 @@
             "рекрутинг",
             "набираем игроков",
             "набор игроков",
-            "гильдия набирает"
+            "гильдия набирает",
+            "донабор",
+            "добор в статик",
+            "донабираем",
+            "донабирает",
+            "донабираем игроков"
           ]
         },
         "de": {
@@ -16996,7 +17037,9 @@
             "холи паладин",
             "холипал",
             "холипала",
-            "хпал"
+            "хпал",
+            "хпала",
+            "хпалу"
           ]
         },
         "de": {
@@ -17052,7 +17095,10 @@
             "прот пал",
             "протпал",
             "протпала",
-            "протпалом"
+            "протпалом",
+            "ппал",
+            "ппала",
+            "ппалу"
           ]
         },
         "de": {
@@ -17115,7 +17161,10 @@
             "прот вар",
             "протвар",
             "протвара",
-            "протваром"
+            "протваром",
+            "пвар",
+            "пвара",
+            "пвару"
           ]
         },
         "de": {
@@ -17951,6 +18000,641 @@
           ]
         }
       ]
+    },
+    {
+      "id": "chat.ku",
+      "category": "chat",
+      "matchMode": "hint",
+      "forms": {
+        "en": {
+          "preferred": "hi"
+        },
+        "ru": {
+          "preferred": "ку"
+        }
+      }
+    },
+    {
+      "id": "chat.pon",
+      "category": "chat",
+      "matchMode": "hint",
+      "forms": {
+        "en": {
+          "preferred": "got it"
+        },
+        "ru": {
+          "preferred": "пон"
+        }
+      }
+    },
+    {
+      "id": "chat.summon-request",
+      "category": "group",
+      "matchMode": "hint",
+      "forms": {
+        "en": {
+          "preferred": "summon please",
+          "aliases": [
+            "summon pls"
+          ]
+        },
+        "ru": {
+          "preferred": "сум плс",
+          "aliases": [
+            "сум плиз",
+            "сум пожалуйста",
+            "саммон плс",
+            "суммон плс"
+          ]
+        }
+      }
+    },
+    {
+      "id": "group.raid-team",
+      "category": "group",
+      "matchMode": "hint",
+      "forms": {
+        "en": {
+          "preferred": "raid team",
+          "aliases": [
+            "raid roster",
+            "static raid group"
+          ]
+        },
+        "ru": {
+          "preferred": "статик",
+          "aliases": [
+            "статика",
+            "статику",
+            "статике",
+            "статиком",
+            "статики",
+            "статиков",
+            "статикам",
+            "статиками",
+            "статиках"
+          ]
+        }
+      },
+      "usage": [
+        {
+          "from": "ru",
+          "to": "en",
+          "examples": [
+            {
+              "source": "донабираем хила в статик, рейды по средам",
+              "translation": "Looking for one more healer for our raid team. We raid on Wednesdays."
+            }
+          ],
+          "note": "Статик — постоянный состав для рейдов. Используй raid team, а для времени сбора — raid time."
+        }
+      ]
+    },
+    {
+      "id": "group.raid-time",
+      "category": "group",
+      "matchMode": "hint",
+      "forms": {
+        "en": {
+          "preferred": "raid schedule",
+          "aliases": [
+            "raid times",
+            "raid start time"
+          ]
+        },
+        "ru": {
+          "preferred": "рейдовое время",
+          "aliases": [
+            "вечерние праймы",
+            "вечерний прайм",
+            "прайм рейда",
+            "рейдовые праймы"
+          ]
+        }
+      }
+    },
+    {
+      "id": "spec.elemental-shaman",
+      "category": "specialization",
+      "matchMode": "hint",
+      "forms": {
+        "en": {
+          "preferred": "Elemental Shaman",
+          "aliases": [
+            "ele shaman",
+            "ele sham"
+          ]
+        },
+        "ru": {
+          "preferred": "шаман стихий",
+          "aliases": [
+            "элем-шаман",
+            "элем шаман",
+            "элем",
+            "элема",
+            "элему",
+            "элемы",
+            "элемов"
+          ]
+        }
+      }
+    },
+    {
+      "id": "spec.fury-warrior",
+      "category": "specialization",
+      "matchMode": "hint",
+      "forms": {
+        "en": {
+          "preferred": "Fury Warrior",
+          "aliases": [
+            "fury warr"
+          ]
+        },
+        "ru": {
+          "preferred": "воин неистовства",
+          "aliases": [
+            "фури вар",
+            "фуривар",
+            "фурик",
+            "фурика",
+            "фурику",
+            "фурики",
+            "фуриков"
+          ]
+        }
+      }
+    },
+    {
+      "id": "spec.feral-cat",
+      "category": "specialization",
+      "matchMode": "hint",
+      "forms": {
+        "en": {
+          "preferred": "Feral Druid DPS",
+          "aliases": [
+            "feral cat",
+            "cat DPS"
+          ]
+        },
+        "ru": {
+          "preferred": "ферал-дд",
+          "aliases": [
+            "ферал дд",
+            "кошка",
+            "кошку",
+            "кошкой",
+            "кошки",
+            "кошек"
+          ]
+        }
+      },
+      "guards": [
+        {
+          "language": "ru",
+          "forms": [
+            "кошка",
+            "кошку",
+            "кошкой",
+            "кошки",
+            "кошек"
+          ],
+          "requiresAny": [
+            "group.raid-team",
+            "group.recruit",
+            "raid",
+            "class.druid",
+            "dd",
+            "spec.fury-warrior"
+          ]
+        }
+      ],
+      "usage": [
+        {
+          "from": "ru",
+          "to": "en",
+          "examples": [],
+          "note": "Кошка в списке рейдовых ролей означает ферал-друида в роли ДД."
+        }
+      ]
+    },
+    {
+      "id": "spec.feral-bear",
+      "category": "specialization",
+      "matchMode": "hint",
+      "forms": {
+        "en": {
+          "preferred": "bear tank",
+          "aliases": [
+            "feral bear"
+          ]
+        },
+        "ru": {
+          "preferred": "друид-танк",
+          "aliases": [
+            "медведь",
+            "медведя",
+            "медведем",
+            "медведи",
+            "медведей"
+          ]
+        }
+      },
+      "guards": [
+        {
+          "language": "ru",
+          "forms": [
+            "медведь",
+            "медведя",
+            "медведем",
+            "медведи",
+            "медведей"
+          ],
+          "requiresAny": [
+            "group.raid-team",
+            "group.recruit",
+            "raid",
+            "tank",
+            "class.druid",
+            "spec.protection-warrior"
+          ]
+        }
+      ],
+      "usage": [
+        {
+          "from": "ru",
+          "to": "en",
+          "examples": [],
+          "note": "Медведь в составе рейда — друид-танк."
+        }
+      ]
+    },
+    {
+      "id": "race.gnome",
+      "category": "race",
+      "matchMode": "hint",
+      "forms": {
+        "en": {
+          "preferred": "gnome",
+          "aliases": [
+            "gnomes",
+            "gnomish"
+          ]
+        },
+        "ru": {
+          "preferred": "гном",
+          "aliases": [
+            "гнома",
+            "гному",
+            "гномом",
+            "гномы",
+            "гномов",
+            "гномам",
+            "гномами",
+            "гномий",
+            "гномья"
+          ]
+        }
+      }
+    },
+    {
+      "id": "race.dwarf",
+      "category": "race",
+      "matchMode": "hint",
+      "forms": {
+        "en": {
+          "preferred": "dwarf",
+          "aliases": [
+            "dwarves",
+            "dwarven"
+          ]
+        },
+        "ru": {
+          "preferred": "дворф",
+          "aliases": [
+            "дворфа",
+            "дворфу",
+            "дворфом",
+            "дворфы",
+            "дворфов",
+            "дворфам",
+            "дворфами",
+            "дворфийский"
+          ]
+        }
+      }
+    },
+    {
+      "id": "stat.move-speed",
+      "category": "stat",
+      "matchMode": "hint",
+      "forms": {
+        "en": {
+          "preferred": "run speed",
+          "aliases": [
+            "movement speed"
+          ]
+        },
+        "ru": {
+          "preferred": "скорость бега",
+          "aliases": [
+            "скорости бега",
+            "скорость передвижения",
+            "скорости передвижения"
+          ]
+        }
+      }
+    },
+    {
+      "id": "stat.stamina",
+      "category": "stat",
+      "matchMode": "hint",
+      "forms": {
+        "en": {
+          "preferred": "stamina",
+          "aliases": [
+            "stam"
+          ]
+        },
+        "ru": {
+          "preferred": "выносливость",
+          "aliases": [
+            "выносливости",
+            "стамина",
+            "стамины",
+            "стамину"
+          ]
+        }
+      }
+    },
+    {
+      "id": "stat.agility",
+      "category": "stat",
+      "matchMode": "hint",
+      "forms": {
+        "en": {
+          "preferred": "agility"
+        },
+        "ru": {
+          "preferred": "ловкость",
+          "aliases": [
+            "ловкости",
+            "ловку",
+            "ловка",
+            "ловки"
+          ]
+        }
+      }
+    },
+    {
+      "id": "stat.strength",
+      "category": "stat",
+      "matchMode": "hint",
+      "forms": {
+        "en": {
+          "preferred": "strength"
+        },
+        "ru": {
+          "preferred": "сила",
+          "aliases": [
+            "силу",
+            "силе",
+            "силой"
+          ]
+        }
+      },
+      "guards": [
+        {
+          "language": "ru",
+          "forms": [
+            "сила",
+            "силу",
+            "силе",
+            "силой"
+          ],
+          "requiresAny": [
+            "trade.enchant-noun",
+            "trade.enchant-verb",
+            "stat.stamina",
+            "stat.agility",
+            "item.chest-slot"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "stat.spirit",
+      "category": "stat",
+      "matchMode": "hint",
+      "forms": {
+        "en": {
+          "preferred": "spirit"
+        },
+        "ru": {
+          "preferred": "дух",
+          "aliases": [
+            "духа",
+            "духу"
+          ]
+        }
+      },
+      "guards": [
+        {
+          "language": "ru",
+          "forms": [
+            "дух",
+            "духа",
+            "духу"
+          ],
+          "requiresAny": [
+            "trade.enchant-noun",
+            "trade.enchant-verb",
+            "stat.stamina",
+            "stat.agility",
+            "item.chest-slot"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "stat.intellect",
+      "category": "stat",
+      "matchMode": "hint",
+      "forms": {
+        "en": {
+          "preferred": "intellect"
+        },
+        "ru": {
+          "preferred": "интеллект",
+          "aliases": [
+            "интеллекта",
+            "интеллекту",
+            "инте",
+            "инта",
+            "инту"
+          ]
+        }
+      }
+    },
+    {
+      "id": "item.chest-slot",
+      "category": "equipment",
+      "matchMode": "hint",
+      "forms": {
+        "en": {
+          "preferred": "chest piece",
+          "aliases": [
+            "chest slot"
+          ]
+        },
+        "ru": {
+          "preferred": "нагрудник",
+          "aliases": [
+            "нагрудника",
+            "нагруднику",
+            "нагрудники",
+            "грудак",
+            "грудака",
+            "грудаку"
+          ]
+        }
+      }
+    },
+    {
+      "id": "trade.lockbox",
+      "category": "trade",
+      "matchMode": "hint",
+      "forms": {
+        "en": {
+          "preferred": "lockbox",
+          "aliases": [
+            "lockboxes"
+          ]
+        },
+        "ru": {
+          "preferred": "запертый ларь",
+          "aliases": [
+            "запертые лари",
+            "запертых ларей",
+            "сейф",
+            "сейфы",
+            "сейфов",
+            "сейфом",
+            "локбокс",
+            "локбоксы"
+          ]
+        }
+      },
+      "guards": [
+        {
+          "language": "ru",
+          "forms": [
+            "сейф",
+            "сейфы",
+            "сейфов",
+            "сейфом"
+          ],
+          "requiresAny": [
+            "wtb",
+            "wts",
+            "trade.gold",
+            "class.rogue"
+          ]
+        }
+      ],
+      "usage": [
+        {
+          "from": "ru",
+          "to": "en",
+          "examples": [
+            {
+              "source": "вскрою/куплю сейфы, 2г за штуку",
+              "translation": "I can open or buy lockboxes, 2g each."
+            }
+          ],
+          "note": "Сейфы в объявлении о вскрытии в WoW — lockboxes. Сохрани, покупает автор лари, вскрывает их или предлагает оба варианта."
+        }
+      ]
+    },
+    {
+      "id": "world.layer-switch",
+      "category": "world",
+      "matchMode": "hint",
+      "forms": {
+        "en": {
+          "preferred": "layer switching",
+          "aliases": [
+            "switch layers"
+          ]
+        },
+        "ru": {
+          "preferred": "смена слоя",
+          "aliases": [
+            "смену слоя",
+            "смены слоя",
+            "сменить слой",
+            "смене слоя",
+            "смена слоёв",
+            "смена слоев"
+          ]
+        }
+      },
+      "usage": [
+        {
+          "from": "ru",
+          "to": "en",
+          "examples": [],
+          "note": "Слой в этом контексте — копия игровой зоны. Смена слоя — switch layers."
+        }
+      ]
+    },
+    {
+      "id": "world.private-server",
+      "category": "world",
+      "matchMode": "hint",
+      "forms": {
+        "en": {
+          "preferred": "private server",
+          "aliases": [
+            "private servers"
+          ]
+        },
+        "ru": {
+          "preferred": "пиратский сервер",
+          "aliases": [
+            "пиратские серверы",
+            "пиратка",
+            "пиратки",
+            "пиратке",
+            "пиратках",
+            "пираток",
+            "пиратками"
+          ]
+        }
+      }
+    },
+    {
+      "id": "world.blizzard-account",
+      "category": "world",
+      "matchMode": "hint",
+      "forms": {
+        "en": {
+          "preferred": "Battle.net account",
+          "aliases": [
+            "Blizzard account"
+          ]
+        },
+        "ru": {
+          "preferred": "аккаунт близзард",
+          "aliases": [
+            "аккаунту близзард",
+            "близз аккаунт",
+            "близ аккаунт",
+            "близ акаунту",
+            "близ аккаунту",
+            "близз аккаунту"
+          ]
+        }
+      }
     }
   ],
   "scenarios": [
@@ -18059,6 +18743,61 @@
       ],
       "exampleEntryIds": [
         "trade.cod"
+      ]
+    },
+    {
+      "id": "trade.enchant-list",
+      "category": "trade",
+      "anyOf": [
+        [
+          "trade.enchant-verb"
+        ],
+        [
+          "trade.enchant-noun",
+          "stat.stamina"
+        ],
+        [
+          "trade.enchant-noun",
+          "stat.agility"
+        ],
+        [
+          "trade.enchant-noun",
+          "stat.move-speed"
+        ]
+      ],
+      "usage": [
+        {
+          "from": "ru",
+          "to": "en",
+          "note": "Translate зачарю as 'I can enchant'. Keep each enchant under its own gear slot, with its own stat and price. Join two options under one slot with 'or'. In this context: footwear = boots, наручи = bracers, выносливость = stamina, скорость бега = run speed, ваши реги + чай = your mats plus a tip."
+        }
+      ],
+      "exampleEntryIds": [
+        "trade.enchant-verb"
+      ]
+    },
+    {
+      "id": "group.raid-recruitment",
+      "category": "group",
+      "anyOf": [
+        [
+          "group.recruit",
+          "group.raid-team"
+        ],
+        [
+          "group.recruit",
+          "group.raid-time"
+        ]
+      ],
+      "usage": [
+        {
+          "from": "ru",
+          "to": "en",
+          "note": "Разверни сокращения специализаций по игровому смыслу. Слеш между классами или ролями означает варианты. Не меняй дни и время."
+        }
+      ],
+      "exampleEntryIds": [
+        "group.raid-team"
       ]
     }
   ],
@@ -18790,6 +19529,151 @@
       "excludedHints": ["group.portal"],
       "reference": "The port is closed to ships.",
       "criterion": "Корабельный порт сохраняет обычное значение."
+    },
+    {
+      "id": "log-raid-roster",
+      "from": "ru",
+      "to": "en",
+      "source": "донабираем в статик: фурик/кошка и элем",
+      "expectedHints": [
+        "group.recruit",
+        "group.raid-team",
+        "spec.fury-warrior",
+        "spec.feral-cat",
+        "spec.elemental-shaman"
+      ],
+      "reference": "Recruiting for our raid team: Fury Warrior or Feral Druid DPS, and an Elemental Shaman.",
+      "criterion": "Проверка класса ошибки из журнала чата."
+    },
+    {
+      "id": "log-ordinary-cat",
+      "from": "ru",
+      "to": "en",
+      "source": "кошка убежала в лес",
+      "expectedHints": [],
+      "reference": "The cat ran off into the woods.",
+      "criterion": "Проверка класса ошибки из журнала чата.",
+      "excludedHints": [
+        "spec.feral-cat"
+      ]
+    },
+    {
+      "id": "log-enchant-list",
+      "from": "ru",
+      "to": "en",
+      "source": "зачарю обувь +8% к скорости бега (4г), нагрудник +10 выносливости (6г), ваши реги + чай",
+      "expectedHints": [
+        "trade.enchant-verb",
+        "stat.move-speed",
+        "stat.stamina",
+        "item.chest-slot",
+        "trade.tip"
+      ],
+      "reference": "Offering enchants: boots +8% run speed (4g), chest +10 stamina (6g). Your mats plus a tip.",
+      "criterion": "Проверка класса ошибки из журнала чата."
+    },
+    {
+      "id": "log-tea",
+      "from": "ru",
+      "to": "en",
+      "source": "налил чай, сейчас вернусь",
+      "expectedHints": [],
+      "reference": "I poured some tea. Be right back.",
+      "criterion": "Проверка класса ошибки из журнала чата.",
+      "excludedHints": [
+        "trade.tip"
+      ]
+    },
+    {
+      "id": "log-lockbox",
+      "from": "ru",
+      "to": "en",
+      "source": "открою/куплю сейфы по 3г штука",
+      "expectedHints": [
+        "wtb",
+        "trade.lockbox"
+      ],
+      "reference": "I can open or buy lockboxes for 3g each.",
+      "criterion": "Проверка класса ошибки из журнала чата."
+    },
+    {
+      "id": "log-layer",
+      "from": "ru",
+      "to": "en",
+      "source": "аддон на смену слоя ещё работает?",
+      "expectedHints": [
+        "world.layer-switch"
+      ],
+      "reference": "Does the layer-switching addon still work?",
+      "criterion": "Проверка класса ошибки из журнала чата."
+    },
+    {
+      "id": "log-races",
+      "from": "ru",
+      "to": "en",
+      "source": "берём в рейд гномов и дворфов",
+      "expectedHints": [
+        "race.gnome",
+        "race.dwarf",
+        "raid"
+      ],
+      "reference": "We're taking gnomes and dwarves into the raid.",
+      "criterion": "Проверка класса ошибки из журнала чата."
+    },
+    {
+      "id": "log-private-server",
+      "from": "ru",
+      "to": "en",
+      "source": "раньше играл на пиратках",
+      "expectedHints": [
+        "world.private-server"
+      ],
+      "reference": "I used to play on private servers.",
+      "criterion": "Проверка класса ошибки из журнала чата."
+    },
+    {
+      "id": "log-blizzard-account",
+      "from": "ru",
+      "to": "en",
+      "source": "привязал к близ акаунту",
+      "expectedHints": [
+        "world.blizzard-account"
+      ],
+      "reference": "I linked it to my Battle.net account.",
+      "criterion": "Проверка класса ошибки из журнала чата."
+    },
+    {
+      "id": "log-ack",
+      "from": "ru",
+      "to": "en",
+      "source": "пон",
+      "expectedHints": [
+        "chat.pon"
+      ],
+      "reference": "got it",
+      "criterion": "Проверка класса ошибки из журнала чата."
+    },
+    {
+      "id": "log-greeting",
+      "from": "ru",
+      "to": "en",
+      "source": "ку",
+      "expectedHints": [
+        "chat.ku"
+      ],
+      "reference": "hi",
+      "criterion": "Проверка класса ошибки из журнала чата."
+    },
+    {
+      "id": "log-summon-request",
+      "from": "ru",
+      "to": "en",
+      "source": "сум плс",
+      "expectedHints": [
+        "chat.summon-request"
+      ],
+      "reference": "summon please",
+      "criterion": "Проверка класса ошибки из журнала чата."
     }
   ],
   "ambiguities": [

@@ -38,6 +38,8 @@ public sealed class OllamaTranslator(HttpClient client) : ITranslator
         """;
     private const string ChatRules = """
         Preserve player and guild names, numbers, grammatical number, who acts on whom, and gender expressed by the source.
+        For recruitment and trade lists, keep every option in order. Keep each slot, stat, amount, price and materials owner together.
+        A quest or linked target followed by "anyone?" asks for participants. Keep a service offer in the provider's voice.
         Use natural, concise game-chat phrasing and slang in the target language. Translate ordinary words by meaning.
         Use natural gender-neutral wording when the speaker's gender is unknown and the meaning is preserved.
         Return only the translation. Preserve greetings and parentheses from the source. Never add greetings, notes or explanations.
@@ -141,6 +143,11 @@ public sealed class OllamaTranslator(HttpClient client) : ITranslator
         async Task<string> TranslateSegmentAsync(string source)
         {
             var analysis = dictionary.Analyze(source, language, detection.SourceTag);
+            if (markup.HasQuestReference && source == markup.Text)
+            {
+                const string questNote = "A preserved marker is a quest link. When the speaker asks if anyone is doing it, invite participants for that quest.";
+                analysis = analysis with { Notes = analysis.Notes.Prepend(questNote).Take(2).ToArray() };
+            }
             if (WowGlossary.IsTermOnly(source, analysis.Terms))
                 return WowGlossary.Replace(source, analysis.Terms, match => match.Translation);
             if (!verified)

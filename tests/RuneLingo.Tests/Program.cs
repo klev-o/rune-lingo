@@ -366,8 +366,22 @@ static byte[] RenderPixelRelay(byte[] packet, int columns, int rows)
     return image;
 }
 
-static Task TestWowMarkupAsync()
+static async Task TestWowMarkupAsync()
 {
+    const string guildName = "\"Лунный дозор\"";
+    var recruiting = new WowMarkup($"Гильдия {guildName} ищет хила.");
+    Require(recruiting.Text == "Гильдия RLTERM0END ищет хила." &&
+        recruiting.Restore("Guild RLTERM0END is looking for a healer.") == $"Guild {guildName} is looking for a healer.",
+        "Keep a quoted guild name in its original language");
+    const string plainQuest = "[[60] Следы на снегу (12345)]";
+    var lfgQuest = new WowMarkup($"{plainQuest} есть кто?");
+    Require(lfgQuest.Text == "RLTERM0END есть кто?" && lfgQuest.Restore("Anyone up for RLTERM0END?") == $"Anyone up for {plainQuest}?",
+        "Keep a plain quest title, level and ID together");
+    Require(await lfgQuest.TranslateTextAsync(source =>
+    {
+        Require(source == lfgQuest.Text, "The model sees the quest marker even next to just one short fragment");
+        return Task.FromResult("Anyone up for RLTERM0END?");
+    }) == $"Anyone up for {plainQuest}?", "A short quest invitation keeps its object");
     const string link = "|cnIQ1:|Hitem:208800::::::::30:1488:::::::::|h[Бакстан: о разрушительной магии]|h|r";
     const string label = "[Бакстан: о разрушительной магии]";
     var raw = $"{link} куда эти книги";
@@ -390,7 +404,6 @@ static Task TestWowMarkupAsync()
     Require(interactive.Links.Select(entry => entry.Address.AbsolutePath)
         .SequenceEqual(["/forever/ru/item=22318", "/forever/ru/spell=837", "/forever/ru/spell=1240965"]), "Item and spell routes");
     Require(interactive.Text.Contains("[Профессия игрока] [Недопустимый ID]"), "Unmapped links remain readable");
-    return Task.CompletedTask;
 }
 
 static async Task TestTranslationAsync()
@@ -510,7 +523,8 @@ static async Task TestGlossaryAsync()
         ("Данж!", "Russian", "Данж!"), ("спасибо!", "Ukrainian", "дякую!"),
         ("го", "English", "Let's go"), ("Го!", "English", "Let's go!"), ("Го!", "Russian", "Го!"),
         ("виклик", "English", "weekly quest"), ("уиклики", "English", "weekly quests"),
-        ("дэйлик", "English", "daily quest"), ("дейлики", "English", "daily quests")
+        ("дэйлик", "English", "daily quest"), ("дейлики", "English", "daily quests"),
+        ("ку", "English", "hi"), ("пон", "English", "got it"), ("сум плс", "English", "summon please")
     })
         Require(await ollama.TranslateAsync(text, target, model, default) == expected, $"Glossary {text} to {target}");
     Require(requests.Count == 0, "Standalone known expressions use the local dictionary only");

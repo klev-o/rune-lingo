@@ -21,11 +21,14 @@ public sealed partial class WowMarkup
         {
             var token = Marker(tokens.Count);
             tokens.Add(match.Value);
+            HasQuestReference |= match.Groups["questText"].Success ||
+                match.Groups["destination"].Value.StartsWith("quest:", StringComparison.OrdinalIgnoreCase);
             return token;
         });
     }
 
     public string Text { get; }
+    internal bool HasQuestReference { get; private set; }
 
     internal async Task<string> TranslateTextAsync(Func<string, Task<string>> translate)
     {
@@ -43,7 +46,7 @@ public sealed partial class WowMarkup
         AddText(original[cursor..]);
 
         var partCount = parts.Count(part => part.Translate);
-        if (partCount > 1)
+        if (partCount > 1 || HasQuestReference && partCount == 1)
         {
             try
             {
@@ -179,6 +182,9 @@ public sealed partial class WowMarkup
         | \|A[^|\r\n]+\|a
         | " + Color + @"
         | \|r
+        | (?<plain>(?<questText>\[\[\d{1,3}\][^\[\]\r\n|]{1,160}\(\d{1,10}\)[ \t]*\]))
+        | (?<=\b(?:гильдия|гільдія|guild|gilde|guilde|hermandad|gildia)[ \t]+)
+          (?<plain>""[^""\r\n|]{1,100}""|«[^»\r\n|]{1,100}»|“[^”\r\n|]{1,100}”)
         | (?<plain>\{(?:rt[1-8]|skull|cross|square|moon|triangle|diamond|circle|star)\}|https?://[^\s|]+)",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.IgnorePatternWhitespace)]
     private static partial Regex MarkupPattern();
