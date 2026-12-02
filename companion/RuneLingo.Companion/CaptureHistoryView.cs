@@ -92,7 +92,10 @@ internal sealed class CaptureHistoryView : DataGridView
         }
     }
 
-    public ChatMessage[] Snapshot() => entries.Where(entry => !entry.Example).Select(entry => entry.Message).ToArray();
+    public (ChatMessage Message, string? Translation)[] Snapshot(bool includeTranslations) => entries
+        .Where(entry => !entry.Example)
+        .Select(entry => (entry.Message, includeTranslations ? entry.Translation : null))
+        .ToArray();
 
     public ChatOverlayLine[] RecentChat() => OverlayPage(null);
 
@@ -220,6 +223,7 @@ internal sealed class CaptureHistoryView : DataGridView
         private readonly WowChatDisplay original;
         private string? overlayTranslation;
         public ChatMessage Message { get; }
+        public string? Translation { get; private set; }
         public bool Example { get; }
         public WowChatDisplay Display { get; private set; }
         public ChatAuthorStyle? AuthorStyle { get; }
@@ -250,12 +254,16 @@ internal sealed class CaptureHistoryView : DataGridView
             if (text is null)
             {
                 Display = original;
+                Translation = null;
                 overlayTranslation = null;
                 return;
             }
             var translation = WowMarkup.Describe(text);
             if (!isStatus)
+            {
+                Translation = text;
                 overlayTranslation = translation.Text;
+            }
             var prefix = original.Text + Environment.NewLine + "↳ ";
             var links = translation.Links.Count == 0 ? original.Links
                 : original.Links.Concat(translation.Links.Select(link => link with { Start = link.Start + prefix.Length })).ToArray();

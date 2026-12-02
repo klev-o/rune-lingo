@@ -57,6 +57,7 @@ internal sealed partial class MainWindow : Form
     };
     private readonly Button useMessageButton = Action(T("В черновик", "Use in draft"));
     private readonly Button exportHistoryButton = Action(T("Экспорт истории…", "Export history…"));
+    private readonly CheckBox exportTranslations = new CompanionCheckBox(T("С автопереводом", "Include auto-translations"));
     private readonly Panel translationView;
     private readonly Panel modelView;
     private readonly Panel captureView;
@@ -212,7 +213,7 @@ internal sealed partial class MainWindow : Form
         var history = Section(
             (historyTitle, null),
             (BuildHistory(), 100),
-            (Row(useMessageButton, exportHistoryButton), null),
+            (Row(useMessageButton, exportHistoryButton, exportTranslations), null),
             (StatusLine(exportStatus), null));
         return Page((source, null), (history, 100));
     }
@@ -446,7 +447,7 @@ internal sealed partial class MainWindow : Form
             };
             if (picker.ShowDialog(this) != DialogResult.OK)
                 return;
-            await CaptureHistoryExport.WriteAsync(picker.FileName, messages.Snapshot(), lifetime.Token);
+            await CaptureHistoryExport.WriteAsync(picker.FileName, messages.Snapshot(exportTranslations.Checked), lifetime.Token);
             if (!closed)
                 exportStatus.Text = T("История сохранена.", "History saved.");
         }
@@ -904,7 +905,7 @@ internal sealed partial class MainWindow : Form
         capturePowerStatus.ForeColor = capturing ? Theme.Online : Theme.Muted;
         autoTranslate.Enabled = modelsReady && active is not null;
         useMessageButton.Enabled = translationRequest is null && messages.SelectedMessage is not null;
-        exportHistoryButton.Enabled = !exporting && messages.CapturedCount > 0;
+        exportHistoryButton.Enabled = exportTranslations.Enabled = !exporting && messages.CapturedCount > 0;
     }
 
     private void RestoreWindow()
