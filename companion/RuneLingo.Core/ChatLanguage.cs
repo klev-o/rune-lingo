@@ -14,7 +14,7 @@ public static partial class ChatLanguage
 
     private static readonly Dictionary<string, string[]> CommonReplies = new()
     {
-        ["ru"] = ["спасибо", "привет", "пожалуйста", "понял", "поняла", "хорошо", "давай"],
+        ["ru"] = ["спасибо", "привет", "пожалуйста", "понял", "поняла", "хорошо", "давай", "го"],
         ["uk"] = ["дякую", "привіт", "гаразд", "давай"],
         ["en"] = ["thanks", "hello", "thank you"],
         ["de"] = ["danke", "dankeschön", "vielen dank"],
@@ -69,7 +69,11 @@ public static partial class ChatLanguage
             samples = string.Join(' ', words[nameLength..]).Normalize();
         }
 
-        var sourceTag = WindowsLanguageDetection.Detect(samples);
+        // Short Polish chat containing ł can be misclassified as English by Windows.
+        var sourceTag = !samples.Any(IsCyrillic) && samples.Any(letter => letter is 'ł' or 'Ł')
+            ? "pl" : WindowsLanguageDetection.Detect(samples);
+        sourceTag = LanguageTags.Values.FirstOrDefault(tag => tag.Equals(sourceTag, StringComparison.OrdinalIgnoreCase) ||
+            sourceTag?.StartsWith(tag + "-", StringComparison.OrdinalIgnoreCase) == true);
         var sameLanguage = targetTag is not null && targetTag.Equals(sourceTag, StringComparison.OrdinalIgnoreCase);
         return (sameLanguage, sourceTag);
     }

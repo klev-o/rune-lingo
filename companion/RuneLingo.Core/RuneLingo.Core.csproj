@@ -5,6 +5,9 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="RuneLingo.Tests" />
     <EmbeddedResource Include="Resources/WowGlossary.txt" />
+    <EmbeddedResource Include="../../glossary/runelingo-community.v1.json"
+                      LogicalName="RuneLingo.Core.Resources.CommunityGlossary.json" />
   </ItemGroup>
 </Project>

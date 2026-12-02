@@ -53,6 +53,7 @@ var tests = new (string Name, Func<Task> Run)[]
     ("Translation queue preemption, bounded background work, cancellation and cache", TestTranslationQueueAsync),
     ("Ollama request and format preservation over simulated HTTP", TestTranslationAsync),
     ("Multilingual glossary, custom terms and cache revision", TestGlossaryAsync),
+    ("Glossary packs, contextual hints and outgoing voice", TestGlossaryPacksAsync),
     ("Automatic source language and preserving chat in the target language", TestLanguageSelectionAsync),
     ("WoW named item colors and visible link labels", TestWowMarkupAsync),
     ("Ollama model listing, cloud exclusion and pull progress", TestModelsAsync),
@@ -458,27 +459,27 @@ static async Task TestGlossaryAsync()
             return Response(new { capabilities = new[] { "completion" } });
         var body = await request.Content!.ReadFromJsonAsync<JsonElement>(cancellationToken: token);
         var messages = body.GetProperty("messages");
-        var instruction = messages[0].GetProperty("content").GetString()!;
         using var source = JsonDocument.Parse(messages[1].GetProperty("content").GetString()!);
+        var reference = source.RootElement.GetProperty("referenceData").GetRawText();
         var text = source.RootElement.GetProperty("text").GetString()!;
         requests.Add(text);
         string translated;
         if (text == "Don't pull yet")
         {
-            Require(instruction.Contains("pull = пулить"), "Give the model matching contextual hints");
-            Require(!instruction.Contains("Deadmines ="), "Omit terms unrelated to the current chat");
+            Require(reference.Contains("pull = пулить"), "Give the model matching contextual hints");
+            Require(!reference.Contains("Deadmines ="), "Omit terms unrelated to the current chat");
             translated = "Пока не пуль";
         }
         else if (text == "RLGLOSS0END the recipe")
             translated = dropMarker ? "рецепт" : "RLGLOSS0END рецепт";
         else if (text == "WTB the recipe")
         {
-            Require(instruction.Contains("WTB = куплю"), "Retain the glossary when retrying without markers");
+            Require(reference.Contains("WTB = куплю"), "Retain the glossary when retrying without markers");
             translated = "куплю рецепт";
         }
         else if (text == "prewtbpost and frobnicate")
         {
-            Require(!instruction.Contains("WTB =") && !instruction.Contains("куплю"), "Whole-word boundaries");
+            Require(!reference.Contains("WTB =") && !reference.Contains("куплю"), "Whole-word boundaries");
             translated = "перевод по смыслу";
         }
         else
@@ -490,17 +491,21 @@ static async Task TestGlossaryAsync()
     }));
     var ollama = new OllamaTranslator(http);
     const string model = OllamaTranslator.RecommendedModel;
-    Require(WowGlossary.Default.Entries.Count == 71 && WowGlossary.Default.Entries.All(entry => entry.Forms.Count == 12),
-        "Embedded game glossary covers all Companion languages");
+    Require(WowGlossary.Default.Entries.Count == GlossaryPack.BuiltIn.Entries.Length &&
+        WowGlossary.Default.Entries.SelectMany(entry => entry.Forms.Keys).Distinct().Count() == 12 &&
+        WowGlossary.Default.Entries.Count > WowGlossary.LegacyEntries.Count, "Embedded community glossary covers all Companion languages");
     foreach (var (text, target, expected) in new[]
     {
         (" wTb! ", "Russian", "куплю!"), ("ХИЛ", "English", "healer"),
         ("CaC", "Russian", "мили"), ("Heiler", "Russian", "хил"), ("mazmorra", "Russian", "подземелье"),
         ("灭团", "Russian", "вайп"), ("全滅", "Russian", "вайп"), ("дякую", "English", "thanks"),
-        ("Данж!", "Russian", "Данж!"), ("спасибо!", "Ukrainian", "дякую!")
+        ("Данж!", "Russian", "Данж!"), ("спасибо!", "Ukrainian", "дякую!"),
+        ("го", "English", "Let's go"), ("Го!", "English", "Let's go!"), ("Го!", "Russian", "Го!")
     })
         Require(await ollama.TranslateAsync(text, target, model, default) == expected, $"Glossary {text} to {target}");
     Require(requests.Count == 0, "Standalone known expressions use the local dictionary only");
+    Require(!ollama.CanSkipTranslation("го", "English") && ollama.CanSkipTranslation("го", "Russian"),
+        "Short invitations reach the incoming translation path for a different target language");
     Require(await ollama.TranslateAsync("Don't pull yet", "Russian", model, default) == "Пока не пуль", "Contextual term");
     Require(await ollama.TranslateAsync("prewtbpost and frobnicate", "Russian", model, default) == "перевод по смыслу", "Unknown phrasing");
     Require(await ollama.TranslateAsync("WTB the recipe", "Russian", model, default) == "куплю рецепт", "Exact glossary term in a sentence");
@@ -514,6 +519,106 @@ static async Task TestGlossaryAsync()
     var forms = new Dictionary<string, GlossaryForm>(lfm.Forms) { ["ru"] = new("добираем в группу", ["лфм"]) };
     ollama.Glossary = new WowGlossary(WowGlossary.Default.Entries.Select(entry => entry.Id == lfm.Id ? entry with { Forms = forms } : entry), 1);
     Require(await queue.TranslateAsync("LFM", "Russian", model, true, default) == "добираем в группу", "Saved custom preference replaces a cached translation");
+}
+
+static async Task TestGlossaryPacksAsync()
+{
+    using var resource = typeof(GlossaryPack).Assembly.GetManifestResourceStream("RuneLingo.Core.Resources.CommunityGlossary.json")!;
+    using var raw = await JsonDocument.ParseAsync(resource);
+    var dictionary = WowGlossary.Default;
+    foreach (var check in raw.RootElement.GetProperty("validationCases").EnumerateArray())
+    {
+        var from = check.GetProperty("from").GetString();
+        var to = check.GetProperty("to").GetString();
+        var language = TranslationLanguages.All.Single(item => TranslationLanguages.TagFor(item.Name) == to).Name;
+        var text = check.GetProperty("source").GetString()!;
+        var id = check.GetProperty("id").GetString();
+        var result = dictionary.Analyze(text, language, from);
+        foreach (var entry in check.GetProperty("expectedHints").EnumerateArray())
+            Require(result.RecognizedIds.Contains(entry.GetString()!), $"Expected {entry} in {id}");
+        if (check.TryGetProperty("excludedHints", out var excluded))
+            foreach (var entry in excluded.EnumerateArray())
+                Require(!result.RecognizedIds.Contains(entry.GetString()!), $"Exclude {entry} from {id}");
+        Require(result.Examples.All(example => !string.Equals(example.Source, text, StringComparison.OrdinalIgnoreCase)),
+            $"Evaluation lines are independent of reference examples ({id})");
+    }
+
+    var first = new GlossaryPack(1, "share-one", 1, "wow-forever", "One", [
+        new("lfm", "hint", new() { ["ru"] = new("ищем в рейд", ["лфм"]), ["es"] = new("buscamos gente", []) }),
+        new("local.route", "hint", new() { ["en"] = new("book run", []), ["ru"] = new("ран за книгой", []) })
+    ]);
+    var second = first with { PackId = "share-two", Entries = [
+        new("local.books", "hint", new() { ["en"] = new("book run", []), ["ru"] = new("забег за книгами", []) })
+    ] };
+    var personal = new GlossaryOverride("lfm", null, new() { ["ru"] = new("добор", ["добираем"]) });
+    var backup = new GlossaryBackup(GlossaryPack.BackupKind, 1, [first, second], [personal]);
+    var serialized = GlossaryPack.Parse(GlossaryPack.Serialize(backup)).Backup!;
+    var merged = WowGlossary.FromPacks(serialized.Packs, serialized.Personal, 5);
+    Require(merged.Entries.Single(entry => entry.Id == "lfm").Forms["ru"].Translation == "добор", "Personal translation wins");
+    Require(merged.Entries.Single(entry => entry.Id == "lfm").Forms["es"].Translation == "buscamos gente", "Unedited package language survives");
+    Require(merged.Find("book run", "Russian", "en").Single().Translation == "забег за книгами", "Higher-priority pack wins");
+    Require(GlossaryPack.Parse(GlossaryPack.Serialize(first)).Pack?.PackId == first.PackId, "Portable pack round trip");
+    await ThrowsAsync<InvalidDataException>(() => Task.Run(() => GlossaryPack.Parse(
+        GlossaryPack.Serialize(first with { SchemaVersion = 2 }))));
+    await ThrowsAsync<InvalidDataException>(() => Task.Run(() => GlossaryPack.Parse(
+        """{"schemaVersion":1,"schemaVersion":2}"""u8.ToArray())));
+
+    var requests = new List<string>();
+    using var http = new HttpClient(new TestHttp(async (request, token) =>
+    {
+        if (request.RequestUri?.AbsolutePath == "/api/show")
+            return Response(new { capabilities = new[] { "completion" } });
+        var body = await request.Content!.ReadFromJsonAsync<JsonElement>(cancellationToken: token);
+        var messages = body.GetProperty("messages");
+        var rules = messages[0].GetProperty("content").GetString()!;
+        using var data = JsonDocument.Parse(messages[1].GetProperty("content").GetString()!);
+        var source = data.RootElement.GetProperty("text").GetString()!;
+        requests.Add(source);
+        Require(rules.Contains("player and guild names") && rules.Contains("Never add greetings"), "Shared chat style");
+        if (source.Contains("BRD full run"))
+        {
+            var reference = data.RootElement.GetProperty("referenceData");
+            var terms = reference.GetProperty("terms").EnumerateArray().Select(term => term.GetString()!).ToArray();
+            Require(terms.Any(term => term.Contains("HoJ = Рука правосудия")), "Keep the ambiguous loot term within the hint budget");
+            Require(terms.Count(term => !term.StartsWith("RLGLOSS", StringComparison.Ordinal)) <= 5, "Limit ordinary hints");
+            Require(reference.GetProperty("examples").GetArrayLength() is > 0 and <= 2, "Include only relevant examples");
+            Require(!rules.Contains("HoJ =") && !reference.GetRawText().Contains("Глас истины"), "Reference stays out of trusted instructions");
+        }
+        if (source.Contains("do RLGLOSS0END"))
+            Require(data.RootElement.GetProperty("referenceData").GetProperty("examples").GetArrayLength() == 0,
+                "Unresolved abbreviations must not pick potentially disambiguating examples");
+        if (source.Contains("#boots"))
+        {
+            var repairing = rules.Contains("exactly 1 hashtags");
+            if (repairing)
+                Require(data.RootElement.GetProperty("referenceData").GetProperty("examples").GetArrayLength() == 0,
+                    "The hashtag retry drops examples that could introduce unrelated details");
+            var content = JsonSerializer.Serialize(new
+                { alreadyInTargetLanguage = false, translation = repairing ? "Ищу зачарователя для #сапог" : "Ищу зачарователя" });
+            return Response(new { done = true, message = new { content } });
+        }
+        var translation = source.Contains("LFG") && source.Contains("need a healer") ? "Ищу группу, нужен хил." :
+            source.Contains("RLGLOSS0END") ? "Можно RLGLOSS0END" :
+            rules.Contains("feminine agreement") ? "Я пришла" : "Я на месте";
+        return Response(new { done = true, message = new { content = JsonSerializer.Serialize(new
+            { alreadyInTargetLanguage = false, translation }) } });
+    }));
+    var translator = new OllamaTranslator(http);
+    const string model = OllamaTranslator.RecommendedModel;
+    await translator.TranslateAsync("LFM 1 tank 1 heal BRD full run, HR HoJ, pst", "Russian", model, default);
+    Require(await translator.TranslateAsync("Can we do HoJ?", "Russian", model, default) == "Можно HoJ",
+        "Preserve an unresolved abbreviation through a model request");
+    Require(await translator.TranslateAsync("LFG DM, need a healer.", "Russian", model, default) == "ищу группу DM, нужен хил.",
+        "Keep an unresolved abbreviation when the model drops it even on a retry");
+    var queue = new TranslationQueue(translator);
+    Require(await queue.TranslateAsync("I've arrived.", "Russian", model, true, default) == "Я на месте", "Default neutral voice");
+    Require(await queue.TranslateAsync("I've arrived.", "Russian", model, true, default, TranslationVoice.Feminine) == "Я пришла",
+        "Outgoing profile gets a separate cache entry");
+    Require(await translator.TranslateAsync("Need an enchanter for #boots", "Russian", model, default) == "Ищу зачарователя для #сапог",
+        "Retry an answer that lost a hashtag");
+    Require(ChatLanguage.Analyze("Potrzebujemy dwóch łowców do grupy.", "Russian").SourceTag == "pl",
+        "Use the Polish glossary when OS language detection mistakes Polish for English");
+    Require(requests.Count == 8, "Successful requests plus two on the ambiguous message and one retry for a hashtag");
 }
 
 static async Task TestLanguageSelectionAsync()

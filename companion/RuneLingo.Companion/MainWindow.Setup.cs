@@ -7,6 +7,8 @@ namespace RuneLingo.Companion;
 internal sealed partial class MainWindow
 {
     private const string SetupCompletedFile = "setup-completed.json";
+    private const string DraftVoiceFile = "draft-voice.json";
+    private TranslationVoice draftVoice = LocalSettings.Load<TranslationVoice>(DraftVoiceFile);
     private readonly Label updateStatus = Caption("");
     private readonly Button checkUpdates = Action(T("Проверить обновления", "Check for updates"));
     private readonly Button installUpdate = Action(T("Установить обновление…", "Install update…"), true);
@@ -17,6 +19,31 @@ internal sealed partial class MainWindow
 
     private Panel BuildSettings()
     {
+        var voice = Combo();
+        voice.Items.AddRange([
+            T("Нейтрально по возможности", "Neutral where possible"),
+            T("Мужской род", "Masculine"),
+            T("Женский род", "Feminine")
+        ]);
+        if (!Enum.IsDefined(draftVoice))
+            draftVoice = TranslationVoice.Neutral;
+        voice.SelectedIndex = (int)draftVoice;
+        voice.SelectedIndexChanged += (_, _) =>
+        {
+            var selected = (TranslationVoice)voice.SelectedIndex;
+            if (selected == draftVoice)
+                return;
+            if (!LocalSettings.TrySave(DraftVoiceFile, selected))
+            {
+                voice.SelectedIndex = (int)draftVoice;
+                MessageBox.Show(this, T("Не удалось сохранить настройку рода.", "Could not save the speaker setting."));
+                return;
+            }
+            draftVoice = selected;
+            translationRequest?.Cancel();
+            ClearResult();
+            ResetGameDraft();
+        };
         var setup = Action(T("Открыть мастер", "Open setup wizard"));
         setup.Click += async (_, _) => await ShowSetupAsync();
         checkUpdates.Click += async (_, _) => await CheckUpdatesAsync(interactive: true);
@@ -29,6 +56,7 @@ internal sealed partial class MainWindow
             updateStatus.Text = T("Для этой сборки источник обновлений не задан.", "This build has no update source.");
         return Page(
             (Section((SectionTitle(T("Первый запуск", "First run")), null), (Row(setup), null)), null),
+            (Section((LabeledField(T("Род в исходящих черновиках", "Speaker gender in outgoing drafts"), voice), null)), null),
             (Section((SectionTitle($"Companion {version}"), null),
                 (Row(checkUpdates, installUpdate, cancelUpdate), null), (StatusLine(updateStatus), null)), null),
             (new Panel(), 100));

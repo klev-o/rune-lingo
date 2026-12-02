@@ -238,7 +238,7 @@ internal sealed partial class MainWindow : Form
         UpdateControls();
         try
         {
-            var translated = await translationQueue.TranslateAsync(original, language, active.Model.Name, priority: true, request.Token);
+            var translated = await translationQueue.TranslateAsync(original, language, active.Model.Name, priority: true, request.Token, draftVoice);
             if (closed || request.IsCancellationRequested) return;
             currentTranslation = translated;
             var display = WowMarkup.ToDisplayText(translated);
@@ -572,7 +572,7 @@ internal sealed partial class MainWindow : Form
         ShowGameDraft(T("Переводим черновик…", "Translating draft…"));
         try
         {
-            var translation = await translationQueue.TranslateAsync(draft.Text, draft.Language, model.Model.Name, true, request.Token);
+            var translation = await translationQueue.TranslateAsync(draft.Text, draft.Language, model.Model.Name, true, request.Token, draftVoice);
             if (gameDraftRequest != request || request.IsCancellationRequested || closed)
                 return;
             gameDraftResult = (draft, translation);
@@ -935,6 +935,7 @@ internal sealed partial class MainWindow : Form
         base.Dispose(disposing);
         if (disposing)
         {
+            glossaryPackagesMenu.Dispose();
             mark.Dispose();
             titleFont.Dispose();
             brandFont.Dispose();

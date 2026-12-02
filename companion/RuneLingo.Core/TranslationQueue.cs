@@ -13,10 +13,11 @@ public sealed class TranslationQueue(ITranslator translator, Func<int>? glossary
     private bool interrupted;
     private bool running;
 
-    public async Task<string> TranslateAsync(string text, string language, string model, bool priority, CancellationToken token)
+    public async Task<string> TranslateAsync(string text, string language, string model, bool priority, CancellationToken token,
+        TranslationVoice voice = TranslationVoice.Neutral)
     {
         token.ThrowIfCancellationRequested();
-        var request = new Request(text, language, model, glossaryRevision?.Invoke() ?? 0);
+        var request = new Request(text, language, model, glossaryRevision?.Invoke() ?? 0, voice);
         var job = new Job(request, priority, token);
         using var registration = token.Register(() => job.Result.TrySetCanceled(token));
         lock (gate)
@@ -92,7 +93,7 @@ public sealed class TranslationQueue(ITranslator translator, Func<int>? glossary
             try
             {
                 var request = job.Request;
-                result = await translator.TranslateAsync(request.Text, request.Language, request.Model, attempt.Token)
+                result = await translator.TranslateAsync(request.Text, request.Language, request.Model, request.Voice, attempt.Token)
                     .ConfigureAwait(false);
             }
             catch (Exception error)
@@ -126,7 +127,7 @@ public sealed class TranslationQueue(ITranslator translator, Func<int>? glossary
         }
     }
 
-    private sealed record Request(string Text, string Language, string Model, int GlossaryRevision);
+    private sealed record Request(string Text, string Language, string Model, int GlossaryRevision, TranslationVoice Voice);
 
     private sealed record Job(Request Request, bool Priority, CancellationToken Token)
     {

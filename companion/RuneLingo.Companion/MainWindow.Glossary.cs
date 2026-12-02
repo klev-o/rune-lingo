@@ -19,23 +19,48 @@ internal sealed partial class MainWindow
         Dock = DockStyle.Fill, BackColor = Theme.Panel, ForeColor = Theme.Foreground,
         BorderStyle = BorderStyle.FixedSingle
     };
-    private Dictionary<string, GlossaryEntry> glossaryOverrides = new(StringComparer.Ordinal);
+    private Dictionary<string, GlossaryOverride> glossaryOverrides = new(StringComparer.Ordinal);
+    private WowGlossary packageGlossary = WowGlossary.Default;
 
     private void LoadGlossary()
     {
+        var state = LocalSettings.Load<GlossaryBackup>(GlossaryStateFile);
+        if (state is not null)
+        {
+            try
+            {
+                state.Validate();
+                var packages = WowGlossary.FromPacks(state.Packs, [], 1);
+                var dictionary = state.Personal.Length == 0 ? packages : WowGlossary.FromPacks(state.Packs, state.Personal, 1);
+                importedGlossaries = state.Packs;
+                glossaryOverrides = state.Personal.ToDictionary(entry => entry.Id, StringComparer.Ordinal);
+                packageGlossary = packages;
+                ollama.Glossary = dictionary;
+                return;
+            }
+            catch (InvalidDataException)
+            {
+                glossaryStartupWarning = true;
+            }
+        }
+
         var stored = LocalSettings.Load<GlossaryEntry[]>(GlossarySettingsFile);
         if (stored is null) return;
         foreach (var entry in stored)
         {
             if (entry is null || string.IsNullOrWhiteSpace(entry.Id) || entry.Forms is not { Count: > 0 } ||
-                entry.Forms.Any(pair => pair.Value is not { Translation: { } translation, Aliases: { } aliases } ||
+                entry.Forms.Any(pair => !Languages.Any(language => TranslationLanguages.TagFor(language.Name) == pair.Key) ||
+                    pair.Value is not { Translation: { } translation, Aliases: { } aliases } ||
                     (translation.Length > 0 && !WowGlossary.IsValidText(translation)) ||
                     aliases.Any(alias => alias is null || !WowGlossary.IsValidText(alias))))
                 continue;
-            glossaryOverrides[entry.Id] = entry;
+            var baseline = WowGlossary.LegacyEntries.GetValueOrDefault(entry.Id);
+            var change = BuildOverride(entry, baseline, []);
+            if (change.Exact is not null || change.Forms.Count > 0)
+                glossaryOverrides[entry.Id] = change;
         }
         if (glossaryOverrides.Count > 0)
-            ollama.Glossary = MergeGlossary(glossaryOverrides, 1);
+            ollama.Glossary = WowGlossary.FromPacks([], glossaryOverrides.Values, 1);
     }
 
     private Panel BuildGlossary()
@@ -71,6 +96,9 @@ internal sealed partial class MainWindow
         var add = Action(T("Добавить…", "Add…"), true);
         var edit = Action(T("Изменить…", "Edit…"));
         var reset = Action(T("Восстановить", "Restore"));
+        var packages = Action(T("Пакеты…", "Packs…"));
+        var explanation = Action(T("Пояснение…", "Usage…"));
+        explanation.Enabled = false;
         edit.Enabled = reset.Enabled = false;
         glossarySource.SelectedIndexChanged += (_, _) => RefreshGlossaryList();
         glossaryTarget.SelectedIndexChanged += (_, _) => RefreshGlossaryList();
@@ -79,8 +107,10 @@ internal sealed partial class MainWindow
         {
             var selection = SelectedGlossaryEntry();
             edit.Enabled = selection is not null;
+            explanation.Enabled = selection is not null && glossarySource.SelectedIndex != glossaryTarget.SelectedIndex;
             reset.Enabled = selection is not null && glossaryOverrides.ContainsKey(selection.Id);
-            reset.Text = selection is not null && WowGlossary.Default.Entries.Any(entry => entry.Id == selection.Id)
+            reset.Text = selection is not null && (WowGlossary.Default.Entries.Any(entry => entry.Id == selection.Id) ||
+                                                   importedGlossaries.Any(pack => pack.Entries.Any(entry => entry.Id == selection.Id)))
                 ? T("Восстановить", "Restore") : T("Удалить", "Remove");
         };
         glossaryList.DoubleClick += (_, _) => edit.PerformClick();
@@ -97,11 +127,20 @@ internal sealed partial class MainWindow
                     T("Убрать пользовательскую настройку для этого выражения?", "Remove the custom setting for this expression?"),
                     glossaryNav.Text, MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK)
                 return;
-            var updated = new Dictionary<string, GlossaryEntry>(glossaryOverrides);
+            var updated = new Dictionary<string, GlossaryOverride>(glossaryOverrides);
             updated.Remove(entry.Id);
             SaveGlossary(updated);
         };
+        ConfigureGlossaryPackages(packages);
+        explanation.Click += (_, _) =>
+        {
+            if (SelectedGlossaryEntry() is { } entry && glossarySource.SelectedIndex != glossaryTarget.SelectedIndex)
+                EditGlossaryUsage(entry);
+        };
         RefreshGlossaryList();
+        if (glossaryStartupWarning)
+            glossaryStatus.Text = T("Сохранённые пакеты не прочитаны. Загружен доступный словарь.",
+                "Saved packs could not be read. The available glossary is loaded.");
 
         var filters = new TableLayoutPanel { ColumnCount = 3, AutoSize = true, Dock = DockStyle.Fill, Margin = Padding.Empty };
         filters.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 28));
@@ -113,7 +152,8 @@ internal sealed partial class MainWindow
         filters.Controls.Add(from, 0, 0);
         filters.Controls.Add(to, 1, 0);
         filters.Controls.Add(LabeledField(T("Поиск", "Search"), TextField(glossarySearch)), 2, 0);
-        var list = Section((glossaryList, 100), (Row(add, edit, reset), null), (StatusLine(glossaryStatus), null));
+        var list = Section((glossaryList, 100), (Row(add, edit, reset), null),
+            (Row(packages, explanation), null), (StatusLine(glossaryStatus), null));
         return Page((Section((filters, null)), null), (list, 100));
     }
 
@@ -148,7 +188,11 @@ internal sealed partial class MainWindow
                     output?.Contains(query, StringComparison.CurrentCultureIgnoreCase) != true)
                     continue;
                 var translation = string.IsNullOrEmpty(output) ? "—" : output;
-                var row = new ListViewItem([forms, translation]) { Tag = entry, ToolTipText = $"{forms}\n{translation}" };
+                var note = entry.Usage.FirstOrDefault(usage => usage.From == source && usage.To == target)?.Note;
+                var tooltip = $"{forms}\n{translation}";
+                if (!string.IsNullOrEmpty(note))
+                    tooltip += $"\n{note}";
+                var row = new ListViewItem([forms, translation]) { Tag = entry, ToolTipText = tooltip };
                 glossaryList.Items.Add(row);
                 if (entry.Id == selectedId)
                 {
@@ -244,14 +288,23 @@ internal sealed partial class MainWindow
             {
                 var duplicates = ollama.Glossary.Entries.Where(other => other.Id != value.Id && other.Forms.ContainsKey(tag))
                     .SelectMany(other => WowGlossary.SearchForms(other.Forms[tag]));
-                if (WowGlossary.SearchForms(form).Intersect(duplicates, StringComparer.OrdinalIgnoreCase).FirstOrDefault() is { } duplicate)
+                var previous = entry?.Forms.GetValueOrDefault(tag);
+                var added = WowGlossary.SearchForms(form).Except(previous is null ? [] : WowGlossary.SearchForms(previous),
+                    StringComparer.OrdinalIgnoreCase);
+                if (added.Intersect(duplicates, StringComparer.OrdinalIgnoreCase).FirstOrDefault() is { } duplicate)
                 {
                     error.Text = T($"«{duplicate}» уже есть для этого языка. Измени существующее выражение.",
                         $"“{duplicate}” already exists for this language. Edit the existing expression.");
                     return;
                 }
             }
-            var updated = new Dictionary<string, GlossaryEntry>(glossaryOverrides) { [value.Id] = value };
+            var baseline = packageGlossary.Entries.FirstOrDefault(item => item.Id == value.Id);
+            var updated = new Dictionary<string, GlossaryOverride>(glossaryOverrides);
+            var change = BuildOverride(value, baseline, updated.GetValueOrDefault(value.Id)?.Usage ?? []);
+            if (change.Exact is null && change.Forms.Count == 0 && change.Usage is not { Length: > 0 })
+                updated.Remove(value.Id);
+            else
+                updated[value.Id] = change;
             if (SaveGlossary(updated, value.Id))
                 dialog.DialogResult = DialogResult.OK;
             else
@@ -260,21 +313,19 @@ internal sealed partial class MainWindow
         dialog.ShowDialog(this);
     }
 
-    private static WowGlossary MergeGlossary(Dictionary<string, GlossaryEntry> updated, int revision) =>
-        new(WowGlossary.Default.Entries.Where(entry => !updated.ContainsKey(entry.Id)).Concat(updated.Values), revision);
-
-    private bool SaveGlossary(Dictionary<string, GlossaryEntry> updated, string? selectedId = null)
+    private static GlossaryOverride BuildOverride(GlossaryEntry edited, GlossaryEntry? baseline, GlossaryUsage[] usage)
     {
-        var dictionary = MergeGlossary(updated, ollama.Glossary.Revision + 1);
-        if (!LocalSettings.TrySave(GlossarySettingsFile, updated.Values.ToArray()))
+        var forms = new Dictionary<string, GlossaryForm?>(StringComparer.Ordinal);
+        foreach (var language in edited.Forms.Keys.Concat(baseline?.Forms.Keys.AsEnumerable() ?? []).Distinct())
         {
-            glossaryStatus.Text = T("Не удалось сохранить словарь.", "Could not save the glossary.");
-            return false;
+            var value = edited.Forms.GetValueOrDefault(language);
+            if (!WowGlossary.SameForm(value, baseline?.Forms.GetValueOrDefault(language)))
+                forms.Add(language, value);
         }
-        glossaryOverrides = updated;
-        ollama.Glossary = dictionary;
-        RefreshGlossaryList(selectedId);
-        glossaryStatus.Text = T("Сохранено. Изменения действуют для новых переводов.", "Saved. Changes apply to new translations.");
-        return true;
+        bool? exact = edited.ExactInSentences == (baseline?.ExactInSentences ?? false) ? null : edited.ExactInSentences;
+        return new GlossaryOverride(edited.Id, exact, forms, usage);
     }
+
+    private bool SaveGlossary(Dictionary<string, GlossaryOverride> updated, string? selectedId = null) =>
+        SaveGlossaryState(importedGlossaries, updated, selectedId);
 }
