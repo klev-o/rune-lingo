@@ -500,7 +500,9 @@ static async Task TestGlossaryAsync()
         ("CaC", "Russian", "мили"), ("Heiler", "Russian", "хил"), ("mazmorra", "Russian", "подземелье"),
         ("灭团", "Russian", "вайп"), ("全滅", "Russian", "вайп"), ("дякую", "English", "thanks"),
         ("Данж!", "Russian", "Данж!"), ("спасибо!", "Ukrainian", "дякую!"),
-        ("го", "English", "Let's go"), ("Го!", "English", "Let's go!"), ("Го!", "Russian", "Го!")
+        ("го", "English", "Let's go"), ("Го!", "English", "Let's go!"), ("Го!", "Russian", "Го!"),
+        ("виклик", "English", "weekly quest"), ("уиклики", "English", "weekly quests"),
+        ("дэйлик", "English", "daily quest"), ("дейлики", "English", "daily quests")
     })
         Require(await ollama.TranslateAsync(text, target, model, default) == expected, $"Glossary {text} to {target}");
     Require(requests.Count == 0, "Standalone known expressions use the local dictionary only");

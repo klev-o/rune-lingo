@@ -12838,6 +12838,8 @@
           "preferred": "дуэль",
           "aliases": [
             "дуэли",
+            "дуэлей",
+            "дуэлях",
             "дуэлька",
             "дуэльку",
             "дуэлиться"
@@ -17804,6 +17806,122 @@
           ]
         }
       ]
+    },
+    {
+      "id": "quest.weekly",
+      "category": "world",
+      "matchMode": "hint",
+      "forms": {
+        "en": { "preferred": "weekly quest", "aliases": ["weekly objective"] },
+        "ru": {
+          "preferred": "еженедельное задание",
+          "aliases": ["еженедельный квест", "виклик", "виклика", "виклику", "викликом", "виклике", "уиклик", "уиклика", "уиклику", "уикликом", "уиклике"]
+        },
+        "de": { "preferred": "wöchentliche Quest" },
+        "es": { "preferred": "misión semanal" },
+        "pl": { "preferred": "zadanie tygodniowe" },
+        "uk": { "preferred": "щотижневе завдання" }
+      },
+      "usage": [
+        {
+          "from": "ru",
+          "to": "en",
+          "note": "«Виклик» — одно еженедельное задание. «Помогите кто-то» — просьба к другим помочь говорящему. Если автор указывает цель «на N действий», включи точное число и действие в перевод.",
+          "examples": [
+            {
+              "source": "кто-нибудь помогите с викликом на 3 победы плз",
+              "translation": "Can someone help me with the weekly quest for 3 wins, please?"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quest.weeklies",
+      "category": "world",
+      "matchMode": "hint",
+      "forms": {
+        "en": { "preferred": "weekly quests", "aliases": ["weeklies", "weekly objectives"] },
+        "ru": {
+          "preferred": "еженедельные задания",
+          "aliases": ["еженедельные квесты", "виклики", "викликов", "викликам", "викликами", "викликах", "уиклики", "уикликов", "уикликам", "уикликами", "уикликах"]
+        },
+        "de": { "preferred": "wöchentliche Quests" },
+        "es": { "preferred": "misiones semanales" },
+        "pl": { "preferred": "zadania tygodniowe" },
+        "uk": { "preferred": "щотижневі завдання" }
+      },
+      "usage": [
+        {
+          "from": "ru",
+          "to": "en",
+          "note": "«Виклики» — еженедельные задания во множественном числе. «Брать задания» в WoW можно перевести как pick up quests.",
+          "examples": [
+            {
+              "source": "у кого можно взять виклики на этой неделе?",
+              "translation": "Who gives out the weekly quests this week?"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quest.daily",
+      "category": "world",
+      "matchMode": "hint",
+      "forms": {
+        "en": { "preferred": "daily quest", "aliases": ["daily objective"] },
+        "ru": {
+          "preferred": "ежедневное задание",
+          "aliases": ["ежедневный квест", "дейлик", "дейлика", "дейлику", "дейликом", "дейлике", "дэйлик", "дэйлика", "дэйлику", "дэйликом", "дэйлике"]
+        },
+        "de": { "preferred": "Tagesquest", "aliases": ["tägliche Quest"] },
+        "es": { "preferred": "misión diaria" },
+        "pl": { "preferred": "zadanie dzienne" },
+        "uk": { "preferred": "щоденне завдання" }
+      },
+      "usage": [
+        {
+          "from": "ru",
+          "to": "en",
+          "note": "«Дейлик» — одно ежедневное задание.",
+          "examples": [
+            {
+              "source": "я этот дейлик уже сдал",
+              "translation": "I already turned in that daily quest."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quest.dailies",
+      "category": "world",
+      "matchMode": "hint",
+      "forms": {
+        "en": { "preferred": "daily quests", "aliases": ["dailies", "daily objectives"] },
+        "ru": {
+          "preferred": "ежедневные задания",
+          "aliases": ["ежедневные квесты", "дейлики", "дейликов", "дейликам", "дейликами", "дейликах", "дэйлики", "дэйликов", "дэйликам", "дэйликами", "дэйликах"]
+        },
+        "de": { "preferred": "Tagesquests", "aliases": ["tägliche Quests"] },
+        "es": { "preferred": "misiones diarias" },
+        "pl": { "preferred": "zadania dzienne" },
+        "uk": { "preferred": "щоденні завдання" }
+      },
+      "usage": [
+        {
+          "from": "ru",
+          "to": "en",
+          "note": "«Дейлики» — ежедневные задания во множественном числе. В игровом чате допустимо dailies.",
+          "examples": [
+            {
+              "source": "кто ещё делает дейлики в этой зоне?",
+              "translation": "Anyone else doing their dailies in this zone?"
+            }
+          ]
+        }
+      ]
     }
   ],
   "scenarios": [
@@ -18584,6 +18702,46 @@
       "expectedHints": ["chat.group-invitation", "healer"],
       "reference": "Let's go get the healer.",
       "criterion": "Сохранить приглашение, действие и цель похода."
+    },
+    {
+      "id": "weekly-ten-duels",
+      "from": "ru",
+      "to": "en",
+      "source": "помогите кто-то с викликом на 10 дуэлей плз",
+      "expectedHints": ["quest.weekly", "pvp.duel"],
+      "excludedHints": ["quest.daily", "quest.weeklies"],
+      "reference": "Can someone help me with the weekly quest for 10 duels, please?",
+      "criterion": "Это просьба помочь с еженедельным заданием на 10 дуэлей."
+    },
+    {
+      "id": "where-to-pick-up-weeklies",
+      "from": "ru",
+      "to": "en",
+      "source": "а где брать виклики?",
+      "expectedHints": ["quest.weeklies"],
+      "excludedHints": ["quest.weekly", "quest.dailies"],
+      "reference": "And where do I pick up the weekly quests?",
+      "criterion": "Сохранить множественное число и вопрос о том, где взять задания."
+    },
+    {
+      "id": "daily-versus-weekly",
+      "from": "ru",
+      "to": "en",
+      "source": "сделал дэйлик, ещё надо закрыть виклики",
+      "expectedHints": ["quest.daily", "quest.weeklies"],
+      "excludedHints": ["quest.weekly", "quest.dailies"],
+      "reference": "I finished the daily quest. I still need to do the weeklies.",
+      "criterion": "Различать ежедневное задание и еженедельные задания в одной реплике."
+    },
+    {
+      "id": "short-dailies",
+      "from": "ru",
+      "to": "en",
+      "source": "дейлики",
+      "expectedHints": ["quest.dailies"],
+      "excludedHints": ["quest.daily"],
+      "reference": "daily quests",
+      "criterion": "Самостоятельное выражение сохраняет множественное число."
     }
   ],
   "ambiguities": [
