@@ -10,7 +10,7 @@
 | License | MIT License |
 | Source | https://github.com/klev-o/rune-lingo |
 | Issues | https://github.com/klev-o/rune-lingo/issues |
-| Description | [Англоязычный текст для вставки](DESCRIPTION.md) |
+| Description | [Английское описание с русской версией ниже](DESCRIPTION.md) |
 | Logo | [runelingo-avatar.png](media/runelingo-avatar.png), 400 × 400 px |
 
 ## Что сделать в кабинете
