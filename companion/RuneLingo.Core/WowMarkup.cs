@@ -183,11 +183,15 @@ public sealed partial class WowMarkup
         | " + Color + @"
         | \|r
         | (?<plain>(?<questText>\[\[\d{1,3}\][^\[\]\r\n|]{1,160}\(\d{1,10}\)[ \t]*\]))
-        | (?<=\b(?:гильдия|гільдія|guild|gilde|guilde|hermandad|gildia)[ \t]+)
-          (?<plain>""[^""\r\n|]{1,100}""|«[^»\r\n|]{1,100}»|“[^”\r\n|]{1,100}”)
+        | (?:
+            (?<=\b(?:гильдия|гільдія|guild|gilde|guilde|hermandad|gildia)[ \t]+) " + QuotedName + @"
+          | " + QuotedName + @" (?=[ \t]+(?:вед(?:[её]т|ут)[ \t]+набор|набира(?:ет|ют)[ \t]+игроков|is[ \t]+recruiting)\b)
+          )
         | (?<plain>\{(?:rt[1-8]|skull|cross|square|moon|triangle|diamond|circle|star)\}|https?://[^\s|]+)",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.IgnorePatternWhitespace)]
     private static partial Regex MarkupPattern();
+
+    private const string QuotedName = @"(?<plain>""[^""\r\n|]{1,100}""|«[^»\r\n|]{1,100}»|“[^”\r\n|]{1,100}”)";
 }
 
 public sealed record WowChatDisplay(string Text, IReadOnlyList<WowChatLink> Links);

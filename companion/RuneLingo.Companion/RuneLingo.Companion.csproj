@@ -6,7 +6,7 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <Version>0.13.1</Version>
+    <Version>0.14.0</Version>
     <Copyright>Copyright (c) 2026 Klev-o</Copyright>
     <ApplicationIcon>Assets\RuneLingo.ico</ApplicationIcon>
   </PropertyGroup>

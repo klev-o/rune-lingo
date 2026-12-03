@@ -1,5 +1,13 @@
 # Changelog
 
+## Companion 0.14.0
+
+- Adds an expanded community glossary, import and export of glossary packs, and more contextual translation of WoW chat.
+- Improves translation of trades, portal requests, daily and weekly quests, abbreviations, and short replies.
+- Preserves WoW links and repeated glossary terms more reliably.
+- Adds the option to include automatic translations when exporting captured chat.
+- Works with the current RuneLingo add-on 0.8.3.
+
 ## Companion 0.13.1 and add-on 0.8.3
 
 - Adds a Windows installer with automatic WoW Forever detection and a Companion-only mode for CurseForge users.

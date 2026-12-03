@@ -39,6 +39,7 @@ public sealed class OllamaTranslator(HttpClient client) : ITranslator
     private const string ChatRules = """
         Preserve player and guild names, numbers, grammatical number, who acts on whom, and gender expressed by the source.
         For recruitment and trade lists, keep every option in order. Keep each slot, stat, amount, price and materials owner together.
+        In group recruitment a number describing a player or role can be their character level, even when written as an ordinal.
         A quest or linked target followed by "anyone?" asks for participants. Keep a service offer in the provider's voice.
         Use natural, concise game-chat phrasing and slang in the target language. Translate ordinary words by meaning.
         Use natural gender-neutral wording when the speaker's gender is unknown and the meaning is preserved.
@@ -62,6 +63,20 @@ public sealed class OllamaTranslator(HttpClient client) : ITranslator
     };
     private static readonly object TranslationOptions = new { temperature = 0, num_ctx = 4096, num_predict = 1024 };
     private static readonly Regex ChatHashtag = new(@"#[\p{L}\p{N}_]", RegexOptions.CultureInvariant);
+    private const string RussianLevelOrdinal = @"(?<level>[1-9][0-9]?)[\-‑]?(?:ый|ой|й)";
+    private const string RussianLevelVerb = @"(?<verb>взял[аи]?|апнул[аи]?)";
+    private static readonly Regex ImplicitRussianLevel = new(
+        $@"(?:^|(?<=[,.!?…])(?<space>[ \t]*))(?:{RussianLevelOrdinal}[ \t]+{RussianLevelVerb}|{RussianLevelVerb}[ \t]+{RussianLevelOrdinal})(?=[ \t]*[.!?…)]*$)",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private const string EnchantPricePattern = @"\([ \t]*[0-9]+(?:[.,][0-9]+)?[ \t]*[гgсsмc][ \t]*\)";
+    private static readonly Regex EnchantPrice = new(EnchantPricePattern,
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex MissingOfferSeparator = new($@"(?<={EnchantPricePattern})[ \t]+(?=\p{{L}})",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex ChatNumber = new(@"(?:RLTERM|RLGLOSS)X*[0-9]+END|(?<number>[0-9]+(?:[.,][0-9]+)?)",
+        RegexOptions.CultureInvariant);
+    private static readonly Regex CompactBonus = new(@"(?<=\p{L})(?=\+[0-9])|(?<=\+[0-9]+%?)(?=\p{L})",
+        RegexOptions.CultureInvariant);
     private WowGlossary glossary = WowGlossary.Default;
 
     public WowGlossary Glossary
@@ -142,7 +157,33 @@ public sealed class OllamaTranslator(HttpClient client) : ITranslator
 
         async Task<string> TranslateSegmentAsync(string source)
         {
-            var analysis = dictionary.Analyze(source, language, detection.SourceTag);
+            var originalSource = source;
+            var sourceTag = detection.SourceTag;
+            if (sourceTag is null or "ru" && ChatLanguage.TagFor(language) != "ru")
+            {
+                // In a short Russian achievement, the bare ordinal is shorthand for a character level.
+                source = ImplicitRussianLevel.Replace(source, match =>
+                    $"{match.Groups["space"].Value}{match.Groups["verb"].Value} {match.Groups["level"].Value}-й уровень");
+                if (source != originalSource)
+                    sourceTag = "ru";
+            }
+            var analysis = dictionary.Analyze(source, language, sourceTag);
+            if (IsPricedEnchantList(source, analysis))
+            {
+                var spaced = CompactBonus.Replace(source, " ");
+                var spacedAnalysis = spaced == source ? analysis : dictionary.Analyze(spaced, language, sourceTag);
+                var statPositions = spacedAnalysis.Terms
+                    .Where(term => term.EntryId?.StartsWith("stat.", StringComparison.Ordinal) == true)
+                    .Select(term => term.Index).ToHashSet();
+                source = MissingOfferSeparator.Replace(spaced, match =>
+                {
+                    var next = match.Index + match.Length;
+                    return spaced.AsSpan(next).StartsWith("на ", StringComparison.OrdinalIgnoreCase) &&
+                        statPositions.Contains(next + "на ".Length) ? " или " : "; ";
+                });
+                analysis = (source == spaced ? spacedAnalysis : dictionary.Analyze(source, language, sourceTag))
+                    with { Examples = [] };
+            }
             if (markup.HasQuestReference && source == markup.Text)
             {
                 const string questNote = "A preserved marker is a quest link. When the speaker asks if anyone is doing it, invite participants for that quest.";
@@ -155,8 +196,9 @@ public sealed class OllamaTranslator(HttpClient client) : ITranslator
                 await VerifyLocalModelAsync(model, timeout.Token);
                 verified = true;
             }
-            return await TranslateWithGlossaryAsync(source, language, detection.SourceTag, model, voice, analysis,
+            var translated = await TranslateWithGlossaryAsync(source, language, sourceTag, model, voice, analysis,
                 TranslateSegmentAsync, timeout.Token);
+            return translated == source ? originalSource : translated;
         }
     }
 
@@ -181,10 +223,10 @@ public sealed class OllamaTranslator(HttpClient client) : ITranslator
             .Distinct(StringComparer.OrdinalIgnoreCase).Take(5);
         var markerHints = substitutions.Select(term => $"{term.Key} stands for {term.Value.Translation}");
         if (substitutions.Count == 0)
-            return await TranslateWithHashtagsAsync(source, language, sourceTag, model, voice, analysis, hints, token);
+            return await TranslateWithChecksAsync(source, language, sourceTag, model, voice, analysis, hints, token);
         try
         {
-            var result = await TranslateWithHashtagsAsync(masked, language, sourceTag, model, voice, analysis,
+            var result = await TranslateWithChecksAsync(masked, language, sourceTag, model, voice, analysis,
                 markerHints.Concat(hints), token);
             var remaining = new HashSet<string>(substitutions.Keys, StringComparer.Ordinal);
             var valid = true;
@@ -208,7 +250,7 @@ public sealed class OllamaTranslator(HttpClient client) : ITranslator
         var unresolved = terms.Where(term => term.Preserve).ToArray();
         try
         {
-            var fallback = await TranslateWithHashtagsAsync(source, language, sourceTag, model, voice, analysis,
+            var fallback = await TranslateWithChecksAsync(source, language, sourceTag, model, voice, analysis,
                 terms.OrderByDescending(term => term.Preserve).ThenByDescending(term => term.Importance)
                     .Select(term => term.Preserve ? $"Keep this abbreviation unchanged: {term.Text}" : $"{term.Text} = {term.Translation}")
                     .Distinct(StringComparer.OrdinalIgnoreCase).Take(8), token);
@@ -263,27 +305,42 @@ public sealed class OllamaTranslator(HttpClient client) : ITranslator
             Regex.Matches(result, $@"(?<![\p{{L}}\p{{N}}_]){Regex.Escape(group.Key)}(?![\p{{L}}\p{{N}}_])",
                 RegexOptions.CultureInvariant).Count >= group.Count());
 
-    private async Task<string> TranslateWithHashtagsAsync(string source, string language, string? sourceTag, string model,
+    private static bool IsPricedEnchantList(string source, GlossaryAnalysis analysis) =>
+        (analysis.RecognizedIds.Contains("trade.enchant-noun") || analysis.RecognizedIds.Contains("trade.enchant-verb") ||
+            analysis.RecognizedIds.Contains("profession.enchanting")) && EnchantPrice.Count(source) >= 2;
+
+    private async Task<string> TranslateWithChecksAsync(string source, string language, string? sourceTag, string model,
         TranslationVoice voice, GlossaryAnalysis analysis, IEnumerable<string> hints, CancellationToken token)
     {
+        var numbers = IsPricedEnchantList(source, analysis) ? Numbers(source) : null;
         var result = await RequestTranslationAsync(source, language, sourceTag, model, voice, analysis, hints, token);
         var count = ChatHashtag.Count(source);
-        if (ChatHashtag.Count(result) == count)
+        if (ChatHashtag.Count(result) == count && (numbers is null || numbers.SequenceEqual(Numbers(result))))
             return result;
         result = await RequestTranslationAsync(source, language, sourceTag, model, voice, analysis with { Examples = [] },
-            hints, token, count);
+            hints, token, count, numbers);
         if (ChatHashtag.Count(result) != count)
             throw new InvalidDataException("Ollama changed the number of hashtags.");
+        if (numbers is not null && !numbers.SequenceEqual(Numbers(result)))
+            throw new InvalidDataException("Ollama changed the amounts in the enchant list.");
         return result;
+
+        static string[] Numbers(string text) => ChatNumber.Matches(text).Select(match => match.Groups["number"])
+            .Where(number => number.Success).Select(number => number.Value.Replace(',', '.')).ToArray();
     }
 
     private async Task<string> RequestTranslationAsync(string source, string language, string? sourceTag, string model,
-        TranslationVoice voice, GlossaryAnalysis analysis, IEnumerable<string> hints, CancellationToken token, int? requiredHashtags = null)
+        TranslationVoice voice, GlossaryAnalysis analysis, IEnumerable<string> hints, CancellationToken token,
+        int? requiredHashtags = null, string[]? requiredNumbers = null)
     {
         var canonicalName = OllamaModelName.Canonical(model);
         var terminology = "Use matching World of Warcraft terms when they fit and inflect them to fit the sentence.";
         if (requiredHashtags is { } count)
-            terminology += $"\nThe translation must contain exactly {count} hashtags from the source text.";
+            terminology += $"\nThe translation must contain exactly {count} hashtags from the source text. " +
+                "Only use # for a hashtag that exists in the source. Express ranks, ordinals and character levels without adding #.";
+        if (requiredNumbers is not null)
+            terminology += $"\nKeep these numbers in this exact order: {string.Join(" / ", requiredNumbers)}. " +
+                "Each stat and price belongs to its source gear slot. A decimal comma and decimal point are equivalent.";
         if (language == "Ukrainian")
             terminology += "\n" + """
                 Write in Ukrainian (uk, українська), including when the source is Russian (ru).

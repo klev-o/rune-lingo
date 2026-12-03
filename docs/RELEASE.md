@@ -17,10 +17,10 @@
 
 Скрипт `scripts/build-release.ps1` принимает путь к `ISCC.exe` и параметр `-ReleaseRepository klev-o/rune-lingo`. Он собирает `RuneLingoSetup.exe`, отдельные ZIP аддона и переносимого Companion, а также `SHA256SUMS.txt` в `artifacts/release`. Установщик включает .NET. Переносимый ZIP требует .NET 10 Desktop Runtime x64. Локальный тестовый установщик не подписан. Загрузки из приложения проверяются по SHA-256, который GitHub возвращает для файла выпуска. [GitHub Releases API](https://docs.github.com/en/rest/releases/assets)
 
-GitHub Actions собирает и тестирует пакеты на push в `main` и pull request. Файлы для скачивания и публикация доступны при ручном запуске workflow.
+GitHub Actions собирает и тестирует пакеты на push в `main` и pull request. Публикация Companion запускается вручную. Отправка на CurseForge запускается при повышении версии аддона в `main`.
 
 1. Создайте публичный GitHub-репозиторий проекта. Для релиза Companion увеличьте версию в его `.csproj` и создайте тег `vX.Y.Z`, совпадающий с версией. Запустите **Windows packages** на этом теге с `publish_github=true`. В сборку автоматически встраивается адрес этого репозитория.
 2. Создайте проект аддона в CurseForge. В GitHub задайте секрет `CURSEFORGE_API_TOKEN` и переменные `CURSEFORGE_PROJECT_ID`, `CURSEFORGE_WOW_VERSION_IDS`. Используйте числовой ID версии WoW Forever из CurseForge для нужной версии клиента, а не число Interface из TOC. [CurseForge Upload API](https://support.curseforge.com/support/solutions/articles/9000197321-curseforge-upload-api)
-3. Для релиза аддона увеличьте версию в `RuneLingo.toc` и запустите **Windows packages** на нужной ветке или теге с `submit_curseforge=true`. Workflow передаст ZIP на модерацию. После одобрения выпустите файл в кабинете CurseForge, и обновление станет доступно пользователям CurseForge App. Обновление аддона можно выпустить отдельно от Companion.
+3. Для релиза аддона увеличьте версию в `RuneLingo.toc`, обновите `docs/curseforge/CHANGELOG.md` и отправьте изменения в `main`. После успешной сборки **Windows packages** передаст ZIP на модерацию. CurseForge опубликует файл автоматически после одобрения. Ручной запуск с `submit_curseforge=true` оставляет публикацию после одобрения за автором.
 
 Перед первым выпуском используйте [проверку правил и лицензий](PUBLIC_RELEASE_REVIEW.md). Поля проекта, галерея и порядок загрузки перечислены в [инструкции CurseForge](curseforge/SUBMISSION.md).

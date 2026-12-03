@@ -238,6 +238,22 @@
       "url": "https://www.wowhead.com/forever/ru/news/all-known-ways-to-earn-legacy-points-in-wow-forever-382961",
       "title": "Wowhead Forever. All Known Ways to Earn Legacy Points",
       "scope": "Испытания и очки наследия"
+    },
+    "forever-fiery-weapon-en": {
+      "url": "https://www.wowhead.com/forever/spell=13898",
+      "scope": "Название конкретных чар WoW Forever на английском"
+    },
+    "forever-crusader-en": {
+      "url": "https://www.wowhead.com/forever/spell=20034",
+      "scope": "Название конкретных чар WoW Forever на английском"
+    },
+    "forever-soul-dust-en": {
+      "url": "https://www.wowhead.com/forever/item=11083",
+      "scope": "Название реагента WoW Forever"
+    },
+    "forever-soul-dust-ru": {
+      "url": "https://www.wowhead.com/forever/ru/item=11083",
+      "scope": "Название реагента WoW Forever"
     }
   },
   "entries": [
@@ -1441,7 +1457,8 @@
             "хилам",
             "хилами",
             "отхил",
-            "отхилить"
+            "отхилить",
+            "хилл"
           ],
           "preferredSource": "runelingo-base"
         },
@@ -3113,13 +3130,14 @@
           "aliases": [
             "контролить",
             "законтролить",
-            "кк",
             "контроля",
             "контролем",
             "контролим",
             "контрольте",
             "законтроли",
-            "ккшить"
+            "ккшить",
+            "кк моба",
+            "кк цель"
           ],
           "preferredSource": "runelingo-base"
         },
@@ -3750,7 +3768,11 @@
             "бафните",
             "забафать",
             "забафай",
-            "забафались"
+            "забафались",
+            "накидайте бафов",
+            "баф пж",
+            "баф гайс",
+            "баф ребят"
           ],
           "preferredSource": "runelingo-base"
         },
@@ -3818,7 +3840,14 @@
           "preferred": "バフ",
           "preferredSource": "runelingo-base"
         }
-      }
+      },
+      "usage": [
+        {
+          "from": "ru",
+          "to": "en",
+          "note": "A bare request бафните, баф пж or накидайте бафов asks for buffs for the speaker unless an explicit recipient appears. Гайс and ребят can address other players."
+        }
+      ]
     },
     {
       "id": "debuff",
@@ -5675,7 +5704,8 @@
             "реагентами",
             "материала",
             "материалов",
-            "материалами"
+            "материалами",
+            "мaты"
           ],
           "preferredSource": "runelingo-base"
         },
@@ -6033,7 +6063,24 @@
           "preferred": "サブキャラ",
           "preferredSource": "runelingo-base"
         }
-      }
+      },
+      "usage": [
+        {
+          "from": "ru",
+          "to": "en",
+          "note": "Твинком means using or on an alt character.",
+          "examples": [
+            {
+              "source": "купи руду твинком",
+              "translation": "Buy the ore on your alt."
+            },
+            {
+              "source": "возьми твинком",
+              "translation": "Get it on your alt."
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "main",
@@ -8361,7 +8408,10 @@
             "чантер",
             "чантера",
             "чантеры",
-            "чантеров"
+            "чантеров",
+            "инчантеров",
+            "инчантеру",
+            "енчантеры"
           ]
         },
         "de": {
@@ -8474,7 +8524,14 @@
             "чар",
             "чарки",
             "чарку",
-            "чарок"
+            "чарок",
+            "чант",
+            "чанта",
+            "чанты",
+            "чарка",
+            "чарке",
+            "чаркой",
+            "чарками"
           ]
         },
         "de": {
@@ -8590,7 +8647,20 @@
             "зачарю",
             "зачарим",
             "чарить",
-            "почарить"
+            "почарить",
+            "чарну",
+            "чарнуть",
+            "чарб",
+            "чаришь",
+            "зачарь",
+            "зачарить",
+            "делаю чарки",
+            "делаю чарку",
+            "чарю шмот",
+            "зачарит",
+            "зачаришь",
+            "зачарите",
+            "чарнит"
           ]
         },
         "de": {
@@ -8616,7 +8686,7 @@
         {
           "from": "ru",
           "to": "en",
-          "note": "«Энчанчу», «делаю чары» и «наложу чары» могут быть предложением услуги. Чарю или зачарю — предложение услуги. Сохраняй все варианты отдельно, не переноси цену, стат или бонус на другой слот.",
+          "note": "An offer starting with чарю or зачарю is first person, I can enchant. In a question зачарить is what the player asks someone to do. Each price and stat stays with its own item.",
           "examples": [
             {
               "source": "чарю: перчатки +5 ловкости (2г), плащ +3 духа (1г), ваши реги и чаевые",
@@ -9448,7 +9518,9 @@
             "с моими материалами",
             "с моими матами",
             "маты с меня",
-            "реги с меня"
+            "реги с меня",
+            "за мои реги",
+            "за свои реги"
           ]
         },
         "de": {
@@ -9506,7 +9578,12 @@
             "с вашими регами",
             "материалы заказчика",
             "материалы ваши",
-            "с вашими материалами"
+            "с вашими материалами",
+            "ваши мaты",
+            "за ваши реги",
+            "за выши реги",
+            "ваши реши",
+            "ваши реги"
           ]
         },
         "de": {
@@ -9539,6 +9616,20 @@
               "source": "Free enchant, your mats.",
               "translation": "Зачарование бесплатно, маты ваши."
             }
+          ]
+        }
+      ],
+      "guards": [
+        {
+          "language": "ru",
+          "forms": [
+            "за выши реги",
+            "ваши реши"
+          ],
+          "requiresAny": [
+            "trade.enchant-noun",
+            "trade.enchant-verb",
+            "profession.enchanting"
           ]
         }
       ]
@@ -9867,7 +9958,10 @@
             "чертеж",
             "выкройка",
             "выкройки",
-            "формула"
+            "формула",
+            "рец",
+            "рецы",
+            "рецов"
           ]
         },
         "de": {
@@ -10112,7 +10206,10 @@
             "дизэнчант",
             "дезэнчант",
             "распыл",
-            "на распыл"
+            "на распыл",
+            "рапыление",
+            "распылить шмот",
+            "дизнуть"
           ]
         },
         "de": {
@@ -10148,13 +10245,25 @@
             "mats",
             "loot"
           ]
+        },
+        {
+          "language": "ru",
+          "forms": [
+            "рапыление"
+          ],
+          "requiresAny": [
+            "trade.enchanter",
+            "trade.enchant-verb",
+            "profession.enchanting",
+            "item.soul-dust"
+          ]
         }
       ],
       "usage": [
         {
           "from": "ru",
           "to": "en",
-          "note": "«Распылить» в контексте зачарования — разобрать предмет на материалы.",
+          "note": "Распыление of gear is disenchanting. Preserve both the question about getting materials and the separate question about what the disenchanting costs.",
           "examples": [
             {
               "source": "можешь распылить эти зелёнки?",
@@ -10432,7 +10541,9 @@
             "ордой",
             "ордынцы",
             "ордынцев",
-            "ордаши"
+            "ордаши",
+            "ордынец",
+            "ордынца"
           ]
         },
         "de": {
@@ -10845,7 +10956,11 @@
             "двойная спека",
             "дуалспек",
             "дуал спек",
-            "дуалспека"
+            "дуалспека",
+            "дабл спек",
+            "даблспек",
+            "двойная спец",
+            "двойную спец"
           ]
         },
         "de": {
@@ -10921,7 +11036,9 @@
             "кайфового",
             "кайфово",
             "кайф",
-            "кайфую"
+            "кайфую",
+            "каеф",
+            "в кайф"
           ]
         },
         "de": {
@@ -12116,7 +12233,14 @@
             "party"
           ]
         }
-      }
+      },
+      "usage": [
+        {
+          "from": "ru",
+          "to": "en",
+          "note": "Кинуть пати or кинуть инвайт asks to send a group invite. Preserve why the speaker needs it."
+        }
+      ]
     },
     {
       "id": "group.run",
@@ -12273,7 +12397,10 @@
             "добор в статик",
             "донабираем",
             "донабирает",
-            "донабираем игроков"
+            "донабираем игроков",
+            "ведут набор",
+            "ведёт набор",
+            "ведет набор"
           ]
         },
         "de": {
@@ -12319,7 +12446,10 @@
             "пм",
             "в лс",
             "лс",
-            "шёпот"
+            "шёпот",
+            "в пм",
+            "в п м",
+            "в л с"
           ]
         },
         "de": {
@@ -13679,7 +13809,11 @@
           "aliases": [
             "Тюрьму Штормграда",
             "Тюрьмы Штормграда",
-            "Штормградская тюрьма"
+            "Штормградская тюрьма",
+            "тюрьма",
+            "тюрьму",
+            "тюрьме",
+            "тюрьмы"
           ]
         },
         "de": {
@@ -13694,7 +13828,44 @@
         "pl": {
           "preferred": "The Stockade"
         }
-      }
+      },
+      "guards": [
+        {
+          "language": "ru",
+          "forms": [
+            "тюрьма",
+            "тюрьму",
+            "тюрьме",
+            "тюрьмы"
+          ],
+          "requiresAny": [
+            "healer",
+            "tank",
+            "dd",
+            "group.party",
+            "dungeon",
+            "class.hunter",
+            "class.mage",
+            "group.lfg-healer",
+            "lfm",
+            "lfg",
+            "chat.level"
+          ]
+        }
+      ],
+      "usage": [
+        {
+          "from": "ru",
+          "to": "en",
+          "note": "Use The Stockade for the dungeon. Кому нужен хант or кто возьмёт ханта asks whether a group has room for a hunter. Keep role, level, and number of slots.",
+          "examples": [
+            {
+              "source": "кто возьмёт мага 28 лвл в тюрьму?",
+              "translation": "Anyone have room for a level 28 mage in The Stockade?"
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "area.blackfathom",
@@ -14183,7 +14354,20 @@
             "UBRS"
           ]
         }
-      }
+      },
+      "usage": [
+        {
+          "from": "ru",
+          "to": "en",
+          "note": "For recruitment, copy the group size, character level, and time. 10-ка means a 10-player group; 60-й танк means a level 60 tank.",
+          "examples": [
+            {
+              "source": "в 10-ку УБРС нужен танк 58лвл ко вторнику",
+              "translation": "Need a level 58 tank for a 10-man UBRS run on Tuesday."
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "raid.hyjal-summit",
@@ -14847,7 +15031,8 @@
             "Дарнасе",
             "Дарнасс",
             "Дарнасса",
-            "Дарнассе"
+            "Дарнассе",
+            "дармнасс"
           ]
         },
         "de": {
@@ -18108,10 +18293,33 @@
             "вечерние праймы",
             "вечерний прайм",
             "прайм рейда",
-            "рейдовые праймы"
+            "рейдовые праймы",
+            "рт"
           ]
         }
-      }
+      },
+      "guards": [
+        {
+          "language": "ru",
+          "forms": [
+            "рт"
+          ],
+          "requiresAny": [
+            "group.recruit",
+            "guild",
+            "group.raid-team",
+            "raid",
+            "pvp"
+          ]
+        }
+      ],
+      "usage": [
+        {
+          "from": "ru",
+          "to": "en",
+          "note": "RT or РТ in a recruitment post is the raid schedule; copy the days, hours and time zone."
+        }
+      ]
     },
     {
       "id": "spec.elemental-shaman",
@@ -18361,10 +18569,27 @@
             "выносливости",
             "стамина",
             "стамины",
-            "стамину"
+            "стамину",
+            "вынос",
+            "выноса"
           ]
         }
-      }
+      },
+      "guards": [
+        {
+          "language": "ru",
+          "forms": [
+            "вынос",
+            "выноса"
+          ],
+          "requiresAny": [
+            "trade.enchant-noun",
+            "trade.enchant-verb",
+            "trade.enchanter",
+            "item.gear"
+          ]
+        }
+      ]
     },
     {
       "id": "stat.agility",
@@ -18520,7 +18745,10 @@
             "сейфов",
             "сейфом",
             "локбокс",
-            "локбоксы"
+            "локбоксы",
+            "ваши сейфы",
+            "открою сейфы",
+            "открою ваши сейфы"
           ]
         }
       },
@@ -18633,6 +18861,440 @@
             "близ аккаунту",
             "близз аккаунту"
           ]
+        }
+      }
+    },
+    {
+      "id": "chat.ok",
+      "category": "social",
+      "matchMode": "hint",
+      "forms": {
+        "en": {
+          "preferred": "okay"
+        },
+        "ru": {
+          "preferred": "кк"
+        }
+      }
+    },
+    {
+      "id": "chat.level",
+      "category": "progression",
+      "matchMode": "hint",
+      "forms": {
+        "en": {
+          "preferred": "level"
+        },
+        "ru": {
+          "preferred": "лвл",
+          "aliases": [
+            "левел"
+          ]
+        }
+      },
+      "usage": [
+        {
+          "from": "ru",
+          "to": "en",
+          "note": "A number next to a class or role with лвл is the character level. A 60-й танк is a level 60 tank."
+        }
+      ]
+    },
+    {
+      "id": "social.discord",
+      "category": "social",
+      "matchMode": "exact",
+      "forms": {
+        "en": {
+          "preferred": "Discord"
+        },
+        "ru": {
+          "preferred": "Discord",
+          "aliases": [
+            "дискорд",
+            "дс"
+          ]
+        }
+      },
+      "guards": [
+        {
+          "language": "ru",
+          "forms": [
+            "дс"
+          ],
+          "requiresAny": [
+            "guild",
+            "group.recruit",
+            "group.raid-team",
+            "group.raid-time",
+            "pst",
+            "group.whisper",
+            "pvp",
+            "raid"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "social.ego",
+      "category": "social",
+      "matchMode": "hint",
+      "forms": {
+        "en": {
+          "preferred": "ego"
+        },
+        "ru": {
+          "preferred": "чсв"
+        }
+      }
+    },
+    {
+      "id": "group.lfg-interface",
+      "category": "group",
+      "matchMode": "hint",
+      "forms": {
+        "en": {
+          "preferred": "LFG interface"
+        },
+        "ru": {
+          "preferred": "интерфейс лфг",
+          "aliases": [
+            "интерфейсе лфг",
+            "интерфейса лфг",
+            "окно лфг",
+            "окне лфг",
+            "через лфг",
+            "в лфг"
+          ]
+        }
+      },
+      "usage": [
+        {
+          "from": "ru",
+          "to": "en",
+          "note": "LFG is the group finder UI here. Keep the preposition and never expand it to a first-person recruitment announcement."
+        }
+      ]
+    },
+    {
+      "id": "world.experience",
+      "category": "progression",
+      "matchMode": "hint",
+      "forms": {
+        "en": {
+          "preferred": "XP"
+        },
+        "ru": {
+          "preferred": "экспа",
+          "aliases": [
+            "экспу",
+            "экспы",
+            "экспой",
+            "опыта",
+            "опытом",
+            "полоска опыта",
+            "полоску опыта"
+          ]
+        }
+      },
+      "usage": [
+        {
+          "from": "ru",
+          "to": "en",
+          "note": "Translate экспу as XP. In this context полоска or деление is a segment of the XP bar.",
+          "examples": [
+            {
+              "source": "за этот квест экспу не дали",
+              "translation": "I didn't get any XP from that quest."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "group.raid-leader",
+      "category": "group",
+      "matchMode": "hint",
+      "forms": {
+        "en": {
+          "preferred": "raid leader"
+        },
+        "ru": {
+          "preferred": "рл",
+          "aliases": [
+            "рла",
+            "рлом",
+            "рлу",
+            "рл-а",
+            "рейдлидер",
+            "рейдлидера"
+          ]
+        }
+      }
+    },
+    {
+      "id": "enchant.fiery-weapon",
+      "category": "trade",
+      "matchMode": "exact",
+      "forms": {
+        "en": {
+          "preferred": "Fiery Weapon",
+          "preferredSource": "forever-fiery-weapon-en"
+        },
+        "ru": {
+          "preferred": "огненное оружие",
+          "aliases": [
+            "огненое оружие",
+            "огненного оружия",
+            "огненное оружее",
+            "огненные чары",
+            "огненными чарами",
+            "огенными чарами",
+            "чары для оружия: огненное оружие"
+          ]
+        }
+      },
+      "guards": [
+        {
+          "language": "ru",
+          "forms": [
+            "огненное оружие",
+            "огненое оружие",
+            "огненного оружия",
+            "огненное оружее",
+            "огненные чары",
+            "огненными чарами",
+            "огенными чарами",
+            "чары для оружия: огненное оружие"
+          ],
+          "requiresAny": [
+            "wtb",
+            "wts",
+            "trade.enchant-verb",
+            "trade.enchant-noun",
+            "profession.enchanting",
+            "trade.enchanter"
+          ]
+        }
+      ],
+      "usage": [
+        {
+          "from": "ru",
+          "to": "en",
+          "note": "Fiery Weapon is the name of the enchant. A buyer asks for the enchant service and a seller can apply it onto a weapon."
+        }
+      ]
+    },
+    {
+      "id": "enchant.crusader",
+      "category": "trade",
+      "matchMode": "exact",
+      "forms": {
+        "en": {
+          "preferred": "Crusader",
+          "preferredSource": "forever-crusader-en"
+        },
+        "ru": {
+          "preferred": "рыцарь",
+          "aliases": [
+            "чары рыцарь",
+            "чары на рыцаря"
+          ]
+        }
+      },
+      "guards": [
+        {
+          "language": "ru",
+          "forms": [
+            "рыцарь",
+            "чары рыцарь",
+            "чары на рыцаря"
+          ],
+          "requiresAny": [
+            "trade.enchant-verb",
+            "trade.enchant-noun",
+            "profession.enchanting",
+            "enchant.fiery-weapon"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "trade.arcanite-cooldown",
+      "category": "trade",
+      "matchMode": "hint",
+      "forms": {
+        "en": {
+          "preferred": "Arcanite transmute cooldown"
+        },
+        "ru": {
+          "preferred": "кд на арканит",
+          "aliases": [
+            "кд трансмута арканита",
+            "кд трансмутации арканита",
+            "кд арканита",
+            "арканит кд"
+          ]
+        }
+      },
+      "usage": [
+        {
+          "from": "ru",
+          "to": "en",
+          "note": "Selling or buying the transmute cooldown is a service. Include the trade direction and price."
+        }
+      ]
+    },
+    {
+      "id": "spec.feral-druid",
+      "category": "specialization",
+      "matchMode": "hint",
+      "forms": {
+        "en": {
+          "preferred": "Feral Druid"
+        },
+        "ru": {
+          "preferred": "ферал",
+          "aliases": [
+            "ферала",
+            "фералом",
+            "фералу",
+            "друид ферал",
+            "друида ферала",
+            "друиды ферала"
+          ]
+        }
+      }
+    },
+    {
+      "id": "item.bracer-slot",
+      "category": "equipment",
+      "matchMode": "hint",
+      "forms": {
+        "en": {
+          "preferred": "bracers"
+        },
+        "ru": {
+          "preferred": "наручи",
+          "aliases": [
+            "наручей",
+            "наручам",
+            "наручами",
+            "наручах",
+            "брасы",
+            "брасов"
+          ]
+        }
+      }
+    },
+    {
+      "id": "item.glove-slot",
+      "category": "equipment",
+      "matchMode": "hint",
+      "forms": {
+        "en": {
+          "preferred": "gloves"
+        },
+        "ru": {
+          "preferred": "перчатки",
+          "aliases": [
+            "перчаток",
+            "перчаткам",
+            "перчатками",
+            "перчатках"
+          ]
+        }
+      }
+    },
+    {
+      "id": "group.invite-verb",
+      "category": "group",
+      "matchMode": "hint",
+      "forms": {
+        "en": {
+          "preferred": "send a group invite"
+        },
+        "ru": {
+          "preferred": "кинуть пати",
+          "aliases": [
+            "киньте пати",
+            "кинь пати",
+            "кинет пати",
+            "кинь группу",
+            "киньте группу",
+            "кинь инвайт",
+            "киньте инвайт",
+            "кинет инвайт"
+          ]
+        }
+      },
+      "usage": [
+        {
+          "from": "ru",
+          "to": "en",
+          "note": "Киньте пати without a named recipient means \"invite me\". Кто-нибудь or кому несложно tells who could send the invite. Из данжа выйти is why the speaker needs the invite: so I can leave the dungeon.",
+          "examples": [
+            {
+              "source": "кинет пати кто? из инста хочу выйти",
+              "translation": "Can someone invite me so I can leave the instance?"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item.neck-slot",
+      "category": "equipment",
+      "matchMode": "hint",
+      "forms": {
+        "en": {
+          "preferred": "necklace"
+        },
+        "ru": {
+          "preferred": "шея",
+          "aliases": [
+            "шею",
+            "на шею",
+            "ожерелье",
+            "ожерелья"
+          ]
+        }
+      },
+      "guards": [
+        {
+          "language": "ru",
+          "forms": [
+            "шея",
+            "шею",
+            "на шею",
+            "ожерелье",
+            "ожерелья"
+          ],
+          "requiresAny": [
+            "trade.enchant-noun",
+            "trade.enchant-verb",
+            "trade.enchanter",
+            "profession.enchanting"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item.soul-dust",
+      "category": "equipment",
+      "matchMode": "exact",
+      "forms": {
+        "en": {
+          "preferred": "Soul Dust",
+          "preferredSource": "forever-soul-dust-en"
+        },
+        "ru": {
+          "preferred": "пыль духа",
+          "aliases": [
+            "пыли духа",
+            "пылью духа"
+          ],
+          "preferredSource": "forever-soul-dust-ru"
         }
       }
     }
@@ -18750,6 +19412,10 @@
       "category": "trade",
       "anyOf": [
         [
+          "profession.enchanting",
+          "trade.enchant-noun"
+        ],
+        [
           "trade.enchant-verb"
         ],
         [
@@ -18763,13 +19429,21 @@
         [
           "trade.enchant-noun",
           "stat.move-speed"
+        ],
+        [
+          "trade.enchant-noun",
+          "item.bracer-slot"
+        ],
+        [
+          "trade.enchant-noun",
+          "item.glove-slot"
         ]
       ],
       "usage": [
         {
           "from": "ru",
           "to": "en",
-          "note": "Translate зачарю as 'I can enchant'. Keep each enchant under its own gear slot, with its own stat and price. Join two options under one slot with 'or'. In this context: footwear = boots, наручи = bracers, выносливость = stamina, скорость бега = run speed, ваши реги + чай = your mats plus a tip."
+          "note": "Each price in parentheses ends one option. Copy its slot, stat, amount and price together. A following 'на' plus a stat is another option for the previous slot; join with 'or'. Term guide: перчатки = gloves, наручи = bracers, нагрудник = chest, выносливость = stamina, скорость бега = run speed, ваши реги + чай = your mats plus a tip."
         }
       ],
       "exampleEntryIds": [
@@ -18798,6 +19472,62 @@
       ],
       "exampleEntryIds": [
         "group.raid-team"
+      ]
+    },
+    {
+      "id": "group.stockade-recruitment",
+      "category": "group",
+      "anyOf": [
+        [
+          "area.stockade",
+          "healer"
+        ],
+        [
+          "area.stockade",
+          "tank"
+        ],
+        [
+          "area.stockade",
+          "class.hunter"
+        ],
+        [
+          "area.stockade",
+          "dd"
+        ]
+      ],
+      "usage": [
+        {
+          "from": "ru",
+          "to": "en",
+          "note": "The Stockade is a dungeon. In a short LFG request, хил is a healer. If someone asks кто возьмёт, they want a group. A number next to the class is usually the character level here."
+        }
+      ],
+      "exampleEntryIds": [
+        "area.stockade"
+      ]
+    },
+    {
+      "id": "trade.cooldown-service",
+      "category": "trade",
+      "anyOf": [
+        [
+          "cd",
+          "trade.transmute"
+        ],
+        [
+          "cd",
+          "trade.arcanite-cooldown"
+        ]
+      ],
+      "usage": [
+        {
+          "from": "ru",
+          "to": "en",
+          "note": "Selling a profession cooldown is offering to perform the named craft or transmute. Preserve the sale and the price. КД is cooldown here."
+        }
+      ],
+      "exampleEntryIds": [
+        "trade.arcanite-cooldown"
       ]
     }
   ],
@@ -19674,6 +20404,187 @@
       ],
       "reference": "summon please",
       "criterion": "Проверка класса ошибки из журнала чата."
+    },
+    {
+      "id": "second-log-stockade-role",
+      "from": "ru",
+      "to": "en",
+      "source": "танк и хил в тюрьму, два места",
+      "expectedHints": [
+        "area.stockade",
+        "healer",
+        "tank"
+      ],
+      "reference": "Need a tank and a healer for The Stockade. Two spots.",
+      "criterion": "Разбор ошибки или соседнего контекста по журналу переводов."
+    },
+    {
+      "id": "second-log-stockade-literal",
+      "from": "ru",
+      "to": "en",
+      "source": "стражник отвёл в тюрьму",
+      "expectedHints": [],
+      "reference": "The guard took them to jail.",
+      "criterion": "Разбор ошибки или соседнего контекста по журналу переводов.",
+      "excludedHints": [
+        "area.stockade"
+      ]
+    },
+    {
+      "id": "second-log-fiery-weapon",
+      "from": "ru",
+      "to": "en",
+      "source": "куплю чарку огненое оружие",
+      "expectedHints": [
+        "wtb",
+        "trade.enchant-noun",
+        "enchant.fiery-weapon"
+      ],
+      "reference": "WTB the Fiery Weapon enchant.",
+      "criterion": "Разбор ошибки или соседнего контекста по журналу переводов."
+    },
+    {
+      "id": "second-log-crusader",
+      "from": "ru",
+      "to": "en",
+      "source": "чарю рыцарь, ваши реги",
+      "expectedHints": [
+        "trade.enchant-verb",
+        "enchant.crusader",
+        "trade.your-mats"
+      ],
+      "reference": "I can do Crusader. Your mats.",
+      "criterion": "Разбор ошибки или соседнего контекста по журналу переводов."
+    },
+    {
+      "id": "second-log-crusader-literal",
+      "from": "ru",
+      "to": "en",
+      "source": "рыцарь идёт к воротам",
+      "expectedHints": [],
+      "reference": "A knight is walking toward the gates.",
+      "criterion": "Разбор ошибки или соседнего контекста по журналу переводов.",
+      "excludedHints": [
+        "enchant.crusader"
+      ]
+    },
+    {
+      "id": "second-log-discord-guild",
+      "from": "ru",
+      "to": "en",
+      "source": "ищу гильдию с дс",
+      "expectedHints": [
+        "guild",
+        "social.discord"
+      ],
+      "reference": "Looking for a guild with Discord.",
+      "criterion": "Разбор ошибки или соседнего контекста по журналу переводов."
+    },
+    {
+      "id": "second-log-xp",
+      "from": "ru",
+      "to": "en",
+      "source": "экспу не даёт",
+      "expectedHints": [
+        "world.experience"
+      ],
+      "reference": "It doesn't give XP.",
+      "criterion": "Разбор ошибки или соседнего контекста по журналу переводов."
+    },
+    {
+      "id": "second-log-alt",
+      "from": "ru",
+      "to": "en",
+      "source": "возьми ткань твинком",
+      "expectedHints": [
+        "alt"
+      ],
+      "reference": "Grab the cloth on your alt.",
+      "criterion": "Разбор ошибки или соседнего контекста по журналу переводов."
+    },
+    {
+      "id": "second-log-lfg-ui",
+      "from": "ru",
+      "to": "en",
+      "source": "как создать группу в интерфейсе лфг?",
+      "expectedHints": [
+        "group.lfg-interface"
+      ],
+      "reference": "How do I create a group in the LFG interface?",
+      "criterion": "Разбор ошибки или соседнего контекста по журналу переводов."
+    },
+    {
+      "id": "second-log-ok",
+      "from": "ru",
+      "to": "en",
+      "source": "кк",
+      "expectedHints": [
+        "chat.ok"
+      ],
+      "reference": "okay",
+      "criterion": "Разбор ошибки или соседнего контекста по журналу переводов.",
+      "excludedHints": [
+        "cc"
+      ]
+    },
+    {
+      "id": "second-log-dual-spec",
+      "from": "ru",
+      "to": "en",
+      "source": "взял дабл спек",
+      "expectedHints": [
+        "world.dual-spec"
+      ],
+      "reference": "I got dual spec.",
+      "criterion": "Разбор ошибки или соседнего контекста по журналу переводов."
+    },
+    {
+      "id": "second-log-level-recruit",
+      "from": "ru",
+      "to": "en",
+      "source": "ищем танка 60 лвл",
+      "expectedHints": [
+        "tank",
+        "chat.level"
+      ],
+      "reference": "Looking for a level 60 tank.",
+      "criterion": "Разбор ошибки или соседнего контекста по журналу переводов."
+    },
+    {
+      "id": "second-log-party-invite",
+      "from": "ru",
+      "to": "en",
+      "source": "киньте пати пж из данжа выйти",
+      "expectedHints": [
+        "group.invite-verb",
+        "dungeon"
+      ],
+      "reference": "Can someone invite me so I can leave the dungeon?",
+      "criterion": "Сохранить просьбу о приглашении и её причину."
+    },
+    {
+      "id": "second-log-disenchant",
+      "from": "ru",
+      "to": "en",
+      "source": "где достать 7 пыли духа, сколько возьмёте за рапыление?",
+      "expectedHints": [
+        "item.soul-dust",
+        "trade.disenchant"
+      ],
+      "reference": "Where can I get 7 Soul Dust, and how much do you charge for disenchanting?",
+      "criterion": "Сохранить реагент, его количество и вопрос о цене услуги."
+    },
+    {
+      "id": "second-log-neck-enchant",
+      "from": "ru",
+      "to": "en",
+      "source": "ожерелье кто чарнуть может?",
+      "expectedHints": [
+        "item.neck-slot",
+        "trade.enchant-verb"
+      ],
+      "reference": "Can anyone enchant a necklace?",
+      "criterion": "Шея в контексте экипировки обозначает слот украшения."
     }
   ],
   "ambiguities": [

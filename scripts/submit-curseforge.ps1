@@ -2,7 +2,8 @@ param(
     [Parameter(Mandatory)] [string] $Archive,
     [Parameter(Mandatory)] [string] $ProjectId,
     [Parameter(Mandatory)] [string] $GameVersionIds,
-    [Parameter(Mandatory)] [string] $Changelog
+    [Parameter(Mandatory)] [string] $Changelog,
+    [switch] $PublishAfterApproval
 )
 $ErrorActionPreference = 'Stop'
 if ($ProjectId -notmatch '^[1-9][0-9]*$' -or $GameVersionIds -notmatch '^[1-9][0-9]*(\s*,\s*[1-9][0-9]*)*$') {
@@ -21,9 +22,14 @@ $metadata = @{
     displayName = $file.BaseName
     gameVersions = @($GameVersionIds.Split(',') | ForEach-Object { [int]$_.Trim() })
     releaseType = 'release'
-    isMarkedForManualRelease = $true
+    isMarkedForManualRelease = -not $PublishAfterApproval.IsPresent
 } | ConvertTo-Json -Compress
 $result = Invoke-RestMethod -Method Post -Uri "https://wow.curseforge.com/api/projects/$ProjectId/upload-file" `
-    -Headers @{ 'X-Api-Token' = $env:CURSEFORGE_API_TOKEN } -Form @{ metadata = $metadata; file = $file }
+    -Headers @{ 'X-Api-Token' = $env:CURSEFORGE_API_TOKEN } -MaximumRedirection 0 -TimeoutSec 90 `
+    -Form @{ metadata = $metadata; file = $file }
 if (-not $result.id) { throw 'CurseForge did not return a file ID.' }
-Write-Output "CurseForge file ID $($result.id). Release it after approval in the author dashboard."
+if ($PublishAfterApproval) {
+    Write-Output "CurseForge file ID $($result.id). CurseForge will publish it after approval."
+} else {
+    Write-Output "CurseForge file ID $($result.id). Release it after approval in the author dashboard."
+}

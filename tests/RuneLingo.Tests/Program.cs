@@ -52,6 +52,8 @@ var tests = new (string Name, Func<Task> Run)[]
     ("Pixel Relay RGB decoding, integrity and multilingual fragment assembly", TestPixelRelayAsync),
     ("Translation queue preemption, bounded background work, cancellation and cache", TestTranslationQueueAsync),
     ("Ollama request and format preservation over simulated HTTP", TestTranslationAsync),
+    ("Short level achievements and literal hashtags", TestLevelAchievementAsync),
+    ("Enchant price lists preserve stats and amounts", TestEnchantPricesAsync),
     ("Multilingual glossary, custom terms and cache revision", TestGlossaryAsync),
     ("Glossary packs, contextual hints and outgoing voice", TestGlossaryPacksAsync),
     ("Automatic source language and preserving chat in the target language", TestLanguageSelectionAsync),
@@ -373,6 +375,10 @@ static async Task TestWowMarkupAsync()
     Require(recruiting.Text == "Гильдия RLTERM0END ищет хила." &&
         recruiting.Restore("Guild RLTERM0END is looking for a healer.") == $"Guild {guildName} is looking for a healer.",
         "Keep a quoted guild name in its original language");
+    var recruitingWithNameFirst = new WowMarkup($"{guildName} ведут набор.");
+    Require(recruitingWithNameFirst.Text == "RLTERM0END ведут набор." &&
+        recruitingWithNameFirst.Restore("RLTERM0END is recruiting.") == $"{guildName} is recruiting.",
+        "Keep a quoted guild name before a recruitment phrase");
     const string plainQuest = "[[60] Следы на снегу (12345)]";
     var lfgQuest = new WowMarkup($"{plainQuest} есть кто?");
     Require(lfgQuest.Text == "RLTERM0END есть кто?" && lfgQuest.Restore("Anyone up for RLTERM0END?") == $"Anyone up for {plainQuest}?",
@@ -462,6 +468,89 @@ static async Task TestTranslationAsync()
     Require(result == $"{bow}?" && requests.Count == 0, "Link and punctuation need no model generation");
 }
 
+static async Task TestLevelAchievementAsync()
+{
+    const string shortAchievement = "Фух, 59й взял";
+    const string expandedAchievement = "Фух, взял 59-й уровень";
+    const string expected = "Phew, I hit level 59!";
+    var achievementRequests = 0;
+    using var http = new HttpClient(new TestHttp(async (request, token) =>
+    {
+        if (request.RequestUri?.AbsolutePath == "/api/show")
+            return Response(new { capabilities = new[] { "completion" } });
+        var body = await request.Content!.ReadFromJsonAsync<JsonElement>(cancellationToken: token);
+        var messages = body.GetProperty("messages");
+        using var data = JsonDocument.Parse(messages[1].GetProperty("content").GetString()!);
+        var source = data.RootElement.GetProperty("text").GetString();
+        string translation;
+        if (source == expandedAchievement)
+        {
+            Require(data.RootElement.GetProperty("sourceLanguageHint").GetString() == "ru", "The achievement determines the source language");
+            if (++achievementRequests == 1)
+                translation = "Phew, #59 got it";
+            else
+            {
+                var rules = messages[0].GetProperty("content").GetString()!;
+                Require(rules.Contains("exactly 0 hashtags") && rules.Contains("character levels without adding #"),
+                    "Explain how to avoid a false hashtag on the retry");
+                translation = expected;
+            }
+        }
+        else
+            translation = source switch
+            {
+                "Взяла 58-й уровень!" => "I hit level 58!",
+                "Взял 59-й заказ" => "I took the 59th order",
+                "Проверь метку #59" => "Check tag #59",
+                _ => throw new InvalidOperationException($"Unexpected model input: {source}")
+            };
+        return Response(new { done = true, message = new { content = JsonSerializer.Serialize(new
+            { alreadyInTargetLanguage = false, translation }) } });
+    }));
+    var translator = new OllamaTranslator(http);
+    async Task<string> Translate(string source) =>
+        await translator.TranslateAsync(source, "English", OllamaTranslator.RecommendedModel, default);
+    Require(await Translate(shortAchievement) == expected && achievementRequests == 2, "Expand an implicit character level");
+    Require(await Translate("Взяла 58-й!") == "I hit level 58!", "Keep the number and inflected verb");
+    Require(await Translate("Взял 59-й заказ") == "I took the 59th order", "Keep a specified ordinal object");
+    Require(await Translate("Проверь метку #59") == "Check tag #59", "Keep a numeric hashtag from the source");
+}
+
+static async Task TestEnchantPricesAsync()
+{
+    const string source = "чарки перчатки+4ловкости (2,5г) нагрудник+8выносливости (3г)";
+    const string expected = "Gloves +4 agility (2.5g); chest +8 stamina (3g).";
+    var requests = 0;
+    var alwaysWrong = false;
+    using var http = new HttpClient(new TestHttp(async (request, token) =>
+    {
+        if (request.RequestUri?.AbsolutePath == "/api/show")
+            return Response(new { capabilities = new[] { "completion" } });
+        var body = await request.Content!.ReadFromJsonAsync<JsonElement>(cancellationToken: token);
+        var messages = body.GetProperty("messages");
+        using var data = JsonDocument.Parse(messages[1].GetProperty("content").GetString()!);
+        Require(data.RootElement.GetProperty("text").GetString() ==
+            "чарки перчатки +4 ловкости (2,5г); нагрудник +8 выносливости (3г)", "Separate compact stat and price groups");
+        Require(data.RootElement.GetProperty("referenceData").GetProperty("examples").GetArrayLength() == 0,
+            "The model must not copy prices from reference examples");
+        requests++;
+        if (requests == 2)
+            Require(messages[0].GetProperty("content").GetString()!.Contains("4 / 2.5 / 8 / 3"),
+                "The retry asks for the original amounts in order");
+        var translated = requests == 1 || alwaysWrong ? "Gloves +4 agility (2g), chest +8 stamina (9g)." : expected;
+        return Response(new { done = true, message = new { content = JsonSerializer.Serialize(new
+            { alreadyInTargetLanguage = false, translation = translated }) } });
+    }));
+    var ollama = new OllamaTranslator(http);
+    Require(await ollama.TranslateAsync(source, "English", OllamaTranslator.RecommendedModel, default) == expected &&
+        requests == 2, "Retry bad amounts and accept equivalent decimal punctuation");
+    alwaysWrong = true;
+    requests = 0;
+    await ThrowsAsync<InvalidDataException>(() =>
+        ollama.TranslateAsync(source, "English", OllamaTranslator.RecommendedModel, default));
+    Require(requests == 2, "Reject changed amounts after one retry");
+}
+
 static async Task TestGlossaryAsync()
 {
     var requests = new List<string>();
@@ -524,7 +613,8 @@ static async Task TestGlossaryAsync()
         ("го", "English", "Let's go"), ("Го!", "English", "Let's go!"), ("Го!", "Russian", "Го!"),
         ("виклик", "English", "weekly quest"), ("уиклики", "English", "weekly quests"),
         ("дэйлик", "English", "daily quest"), ("дейлики", "English", "daily quests"),
-        ("ку", "English", "hi"), ("пон", "English", "got it"), ("сум плс", "English", "summon please")
+        ("ку", "English", "hi"), ("пон", "English", "got it"), ("сум плс", "English", "summon please"),
+        ("кк", "English", "okay")
     })
         Require(await ollama.TranslateAsync(text, target, model, default) == expected, $"Glossary {text} to {target}");
     Require(requests.Count == 0, "Standalone known expressions use the local dictionary only");
@@ -559,6 +649,9 @@ static async Task TestGlossaryPacksAsync()
     using var resource = typeof(GlossaryPack).Assembly.GetManifestResourceStream("RuneLingo.Core.Resources.CommunityGlossary.json")!;
     using var raw = await JsonDocument.ParseAsync(resource);
     var dictionary = WowGlossary.Default;
+    var inlineTrade = dictionary.Analyze("давай я тебе лодку продам за 30 серебра", "English", "ru");
+    Require(inlineTrade.Terms.Any(term => term.Text == "продам" && !term.Exact),
+        "A sale inside a sentence is a hint, so the model can translate it once in the right place");
     foreach (var check in raw.RootElement.GetProperty("validationCases").EnumerateArray())
     {
         var from = check.GetProperty("from").GetString();
