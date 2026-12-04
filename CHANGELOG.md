@@ -1,5 +1,11 @@
 # Changelog
 
+## Add-on 0.8.4
+
+- Shows when WoW restricts access to chat and pauses Pixel Relay.
+- Labels the optional `/i` channel for dungeons and battlegrounds.
+- Refreshes the in-game translation overlay as soon as WoW restores chat access.
+
 ## Companion 0.14.0
 
 - Adds an expanded community glossary, import and export of glossary packs, and more contextual translation of WoW chat.

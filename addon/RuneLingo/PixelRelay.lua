@@ -88,12 +88,16 @@ local layout = {}
 local overlayPayload, overlayPacket, overlayRepeats, overlayWait
 local showingMessage = false
 
-local function lockedDown()
+local function chatPauseReason()
     if C_ChatInfo and C_ChatInfo.InChatMessagingLockdown then
         local ok, restricted = pcall(C_ChatInfo.InChatMessagingLockdown)
-        return not ok or restricted
+        if not ok or type(restricted) ~= "boolean" then return "unknown" end
+        if restricted then return "restricted" end
     end
-    return false
+end
+
+function relay.PauseReason()
+    if ticker then return chatPauseReason() end
 end
 
 local function clearQueue()
@@ -202,7 +206,7 @@ local function savePlacement()
 end
 
 function relay.BeginPlacement()
-    if not ticker or lockedDown() then return false end
+    if not ticker or chatPauseReason() then return false end
     relay.CancelPlacement()
     if not configureLayout() then return false end
     placing = true
@@ -257,15 +261,17 @@ end
 
 function relay.SendScroll()
     -- Let a displayed message fragment complete its normal dwell time.
-    if not ticker or placing or showingMessage or lockedDown() or not configureLayout() then return end
+    if not ticker or placing or showingMessage or chatPauseReason() or not configureLayout() then return end
     local control = nextOverlayFrame()
     if control then showSignal(control, false) end
 end
 
 local function tick()
-    if lockedDown() then
+    if chatPauseReason() then
         relay.CancelPlacement()
         clearQueue()
+        -- Refresh the companion's last open window as soon as the restriction lifts.
+        if overlayPayload then overlayRepeats, overlayWait = 2, 20 end
         hideSignal()
         return
     end
@@ -332,7 +338,7 @@ local function enqueue(kind, channel, author, text, label, color)
 end
 
 function relay.SubmitDraft(language, text, copyOnly)
-    if not ticker or lockedDown() or not ns.IsPlainString(text) or
+    if not ticker or chatPauseReason() or not ns.IsPlainString(text) or
         type(language) ~= "number" or language % 1 ~= 0 or language < 1 or language > 12 then
         return "unavailable"
     end
@@ -352,7 +358,7 @@ function relay.SubmitDraft(language, text, copyOnly)
 end
 
 function relay.ClearDraft()
-    if not ticker or lockedDown() then return false end
+    if not ticker or chatPauseReason() then return false end
     for index = #queue, 1, -1 do
         if queue[index].kind == 4 then table.remove(queue, index) end
     end
@@ -424,7 +430,7 @@ local function authorColor(guid)
 end
 
 function relay.Receive(event, author, message, lineId, channelIndex, guid)
-    if not ticker or lockedDown() or not ns.IsPlainString(author) or not ns.IsPlainString(message) then
+    if not ticker or chatPauseReason() or not ns.IsPlainString(author) or not ns.IsPlainString(message) then
         return
     end
     local channel, label = ns.RelayChannels.Match(settings, event, author, channelIndex)
@@ -445,7 +451,7 @@ function relay.Receive(event, author, message, lineId, channelIndex, guid)
 end
 
 function relay.Test()
-    return ticker ~= nil and not lockedDown() and enqueue(2, 0, "RuneLingo", "Pixel Relay: Hello, Azeroth! Привет! こんにちは")
+    return ticker ~= nil and not chatPauseReason() and enqueue(2, 0, "RuneLingo", "Pixel Relay: Hello, Azeroth! Привет! こんにちは")
 end
 
 function relay.Status()

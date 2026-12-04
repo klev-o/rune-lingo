@@ -60,6 +60,7 @@ function ui:SetChecked(checked) self.checked = checked end
 function ui:GetChecked() return self.checked end
 function ui:Enable() self.enabled = true end
 function ui:Disable() self.enabled = false end
+function ui:SetEnabled(enabled) self.enabled = enabled end
 function ui:SetFocus() self.focused = true end
 function ui:ClearFocus() self.focused = false end
 function ui:HighlightText() self.highlighted = true end
@@ -187,9 +188,13 @@ filter:SetText("  Solo  Player  ")
 filter.scripts.OnEditFocusLost(filter)
 assert(RuneLingoDB.relayChannels["channel:Торговля"] and RuneLingoDB.relayChannels.whisper)
 assert(RuneLingoDB.relayWhisperTarget == "Solo Player" and filter:GetText() == "Solo Player")
-local configure, sendTest = ns.PixelRelay.Configure, ns.PixelRelay.Test
+GetPhysicalScreenSize = function() return 1200, 900 end
+time = os.time
+C_Timer = { NewTicker = function() return { Cancel = nilMethod } end }
+local restricted = false
+C_ChatInfo = { InChatMessagingLockdown = function() return restricted end }
+local sendTest = ns.PixelRelay.Test
 local testRequests = 0
-ns.PixelRelay.Configure = function() return true end
 ns.PixelRelay.Test = function()
     testRequests = testRequests + 1
     return RuneLingoDB.relayEnabled
@@ -198,9 +203,16 @@ power.scripts.OnClick(power)
 assert(RuneLingoDB.relayEnabled and power.text == "Выключить")
 test.scripts.OnClick(test)
 assert(testRequests == 1 and settingsPanel.labels[2].text:find("Тест в очереди", 1, true))
+restricted = true
+settingsPanel.scripts.OnUpdate(settingsPanel, 0.25)
+assert(not test.enabled and not move.enabled and RuneLingoDB.relayEnabled)
+assert(settingsPanel.labels[2].text:find("WoW ограничил доступ к чату", 1, true))
+restricted = false
+settingsPanel.scripts.OnUpdate(settingsPanel, 0.25)
+assert(test.enabled and move.enabled and settingsPanel.labels[2].text == "")
 power.scripts.OnClick(power)
 assert(not RuneLingoDB.relayEnabled and power.text == "Включить" and settingsPanel.labels[2].text == "")
-ns.PixelRelay.Configure, ns.PixelRelay.Test = configure, sendTest
+ns.PixelRelay.Test = sendTest
 back.scripts.OnClick(back)
 assert(panel:IsShown() and not settingsPanel:IsShown(), "Back restores the main panel")
 

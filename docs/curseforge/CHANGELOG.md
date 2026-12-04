@@ -1,6 +1,5 @@
-Initial release for World of Warcraft: Forever (1.60.1).
+RuneLingo add-on 0.8.4 for World of Warcraft: Forever (1.60.1).
 
-- Adds a compact in-game chat window with original messages and translations from RuneLingo Companion.
-- Adds channel selection, movable Pixel Relay capture and a diagnostic signal test.
-- Adds in-game draft translation with manual copy and send, font and background controls, and a movable minimap button.
-- Windows Companion and a local Ollama model are required for translation.
+- Capture settings and `/runelingo relay status` show when WoW restricts access to chat and pauses Pixel Relay.
+- The optional `/i` channel is now labeled **Dungeons and battlegrounds**.
+- The translation overlay refreshes as soon as WoW restores chat access.

@@ -17,6 +17,10 @@ assert(channels.Match(db, "CHAT_MSG_WHISPER", "Sample") == nil)
 db.relayWhisperTarget = ""
 assert(channels.Match(db, "CHAT_MSG_WHISPER", "Any Player") == 12)
 assert(channels.Match(db, "CHAT_MSG_BN_WHISPER", "Sample") == nil)
+assert(channels.Match(db, "CHAT_MSG_INSTANCE_CHAT", "Sample") == nil)
+db.relayChannels.instance = true
+assert(channels.Match(db, "CHAT_MSG_INSTANCE_CHAT", "Sample") == 10)
+assert(channels.Match(db, "CHAT_MSG_INSTANCE_CHAT_LEADER", "Sample") == 11)
 
 GetChannelList = function() return 1, "Общий", false, 2, "Торговля", false, 4, "Выключен", true end
 Enum = { ClubStreamType = { Voice = 2 } }
@@ -32,6 +36,7 @@ local available = {}
 for _, event in ipairs(channels.Events) do available[event] = true end
 local listed = {}
 for _, item in ipairs(channels.List(available, true)) do listed[item.key] = item.label end
+assert(listed.instance == "Подземелья и поля боя (/i)")
 assert(listed["channel:Общий"] == "1. Общий" and listed["channel:Выключен"] == "4. Выключен")
 db.relayChannels["channel:Выключен"] = true
 assert(channels.Match(db, "CHAT_MSG_CHANNEL", "Sample", 4) == nil)

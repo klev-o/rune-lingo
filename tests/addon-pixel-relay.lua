@@ -149,11 +149,19 @@ assert(surface.width == 128 and surface.x == math.floor(settings.relayX * (1536 
 relay.Receive("CHAT_MSG_SAY", "Test", "Queued before lockdown", 1)
 restricted = true
 callback()
-assert(not surface.visible and select(2, relay.Status()) == 0, "Lockdown hides signal and discards queue")
+assert(relay.PauseReason() == "restricted")
+assert(not surface.visible and not locator.visible and select(2, relay.Status()) == 0, "Lockdown hides signal and discards queue")
 assert(not relay.Test())
+settings.relayChannels.instance = true
+relay.Receive("CHAT_MSG_INSTANCE_CHAT", "Test", "Not relayed during lockdown", 1)
+assert(select(2, relay.Status()) == 0)
 restricted = false
 callback()
-assert(not surface.visible and not locator.visible)
+assert(not relay.PauseReason() and not surface.visible and not locator.visible)
+relay.Receive("CHAT_MSG_INSTANCE_CHAT", "Test", "Ordinary /i", 1)
+callback()
+assert(displayed(surface):byte(17) == 10 and displayed(surface):find("Ordinary /i", 1, true))
+relay.ResetQueue()
 
 local showChat = true
 ns.ChatWindow = { GetOverlayBounds = function()
@@ -171,6 +179,13 @@ callback()
 assert(not surface.visible and not locator.visible, "Geometry leaves the idle strip hidden")
 for _ = 1, 17 do callback() end
 assert(surface.visible and hex(displayed(surface)) == openVector, "An open window periodically renews its geometry")
+local checkLockdown = C_ChatInfo.InChatMessagingLockdown
+C_ChatInfo.InChatMessagingLockdown = function() error("Chat state unavailable") end
+callback()
+assert(relay.PauseReason() == "unknown" and not surface.visible and not locator.visible)
+C_ChatInfo.InChatMessagingLockdown = checkLockdown
+callback()
+assert(surface.visible and hex(displayed(surface)) == openVector, "The overlay resumes immediately")
 showChat = false
 callback()
 assert(hex(displayed(surface)) == closeVector, "Closing the window sends an empty rectangle")

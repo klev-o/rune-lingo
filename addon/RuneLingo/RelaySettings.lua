@@ -6,12 +6,20 @@ local function T(russian, english) return ru and russian or english end
 
 local panel, rows, list, toggle, move, test, testStatus, target
 local database, registered, actions
+local testResult, statusElapsed
+
+local function refreshStatus()
+    local active = database.relayEnabled == true
+    local paused = active and actions.pauseMessage()
+    if paused or not active then testResult = nil end
+    move:SetEnabled(active and not paused)
+    test:SetEnabled(active and not paused)
+    testStatus:SetText(paused or testResult or "")
+end
 
 local function refreshButtons()
-    local active = database.relayEnabled == true
-    toggle:SetText(active and T("Выключить", "Turn off") or T("Включить", "Turn on"))
-    move:SetEnabled(active)
-    test:SetEnabled(active)
+    toggle:SetText(database.relayEnabled and T("Выключить", "Turn off") or T("Включить", "Turn on"))
+    refreshStatus()
 end
 
 local function saveTarget()
@@ -96,14 +104,15 @@ local function createPanel()
     end)
     toggle = button("", 98, 16, function()
         actions.toggle()
-        testStatus:SetText("")
+        testResult = nil
         refreshButtons()
     end)
     move = button(T("Переместить полосу", "Move strip"), 156, 122, function()
         if actions.move() then panel:Hide() end
     end)
     test = button(T("Тест сигнала", "Test signal"), 126, 286, function()
-        testStatus:SetText(actions.test())
+        testResult = actions.test()
+        refreshStatus()
     end)
     testStatus = label("", -82, "GameFontHighlightSmall")
     testStatus:SetWidth(415)
@@ -122,6 +131,13 @@ local function createPanel()
         self:ClearFocus()
     end)
     panel:SetScript("OnHide", function() target:ClearFocus() end)
+    panel:SetScript("OnUpdate", function(_, elapsed)
+        statusElapsed = statusElapsed + elapsed
+        if statusElapsed >= 0.25 then
+            statusElapsed = 0
+            refreshStatus()
+        end
+    end)
 
     label(T("Каналы для передачи", "Channels to relay"), -176, "GameFontNormal")
     local scroll = CreateFrame("ScrollFrame", nil, panel, "UIPanelScrollFrameTemplate")
@@ -145,7 +161,7 @@ function settings.Show(db, available, callbacks)
     if not panel then createPanel() end
     if settings.IsShown() then return end
     database, registered, actions = db, available, callbacks
-    testStatus:SetText("")
+    testResult, statusElapsed = nil, 0
     target:SetText(database.relayWhisperTarget)
     panel:Show()
     settings.Refresh()

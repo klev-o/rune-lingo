@@ -6,6 +6,8 @@ local L = ru and {
     relayOn = "Pixel Relay включён. Проверьте сигнал в Companion.",
     relayOff = "Pixel Relay выключен.",
     relayUnavailable = "Pixel Relay недоступен в этом клиенте.",
+    restricted = "Передача на паузе. WoW ограничил доступ к чату.",
+    unknown = "Передача на паузе. Не удалось проверить доступ к чату WoW.",
     relayTest = "Тест в очереди. Подождите секунду в WoW, затем проверьте «Входящие» в Companion.",
     relayBusy = "Тест недоступен. Проверьте, включена ли полоса и разрешён ли обычный чат.",
     relayCorner = "Полоса перемещена в угол. Companion найдёт её при передаче.",
@@ -18,6 +20,8 @@ local L = ru and {
     relayOn = "Pixel Relay is on. Check the signal in Companion.",
     relayOff = "Pixel Relay is off.",
     relayUnavailable = "Pixel Relay is unavailable on this client.",
+    restricted = "Relay paused. WoW has restricted chat access.",
+    unknown = "Relay paused. Could not check WoW chat access.",
     relayTest = "Test queued. Wait a second in WoW, then check Capture in Companion.",
     relayBusy = "Test unavailable. Check that the strip is on and ordinary chat is available.",
     relayCorner = "Strip moved to the corner. Companion will locate it during transmission.",
@@ -31,6 +35,10 @@ local function printStatus(text)
 end
 
 local relay = ns.PixelRelay
+local function relayPauseMessage()
+    return L[relay.PauseReason()]
+end
+
 local registeredChat = {}
 local rune = { { 12, 21 }, { 12, 9 }, { 20, 13 }, { 12, 17 }, { 20, 21 } }
 local bubble = { { 5, 5 }, { 27, 5 }, { 29, 7 }, { 29, 23 }, { 27, 25 }, { 20, 25 },
@@ -141,13 +149,13 @@ local function changeRelay(active)
     if not setRelay(active) then
         printStatus(L.relayUnavailable)
     else
-        printStatus(RuneLingoDB.relayEnabled and L.relayOn or L.relayOff)
+        printStatus(relayPauseMessage() or (RuneLingoDB.relayEnabled and L.relayOn or L.relayOff))
     end
 end
 
 local function moveRelay()
     if not relay.BeginPlacement() then
-        printStatus(L.relayMoveUnavailable)
+        printStatus(relayPauseMessage() or L.relayMoveUnavailable)
         return false
     end
     panel:Hide()
@@ -157,13 +165,14 @@ local function moveRelay()
 end
 
 local function testRelay()
-    return relay.Test() and L.relayTest or L.relayBusy
+    return relayPauseMessage() or (relay.Test() and L.relayTest or L.relayBusy)
 end
 
 local relayActions = {
     toggle = function() changeRelay(not RuneLingoDB.relayEnabled) end,
     test = testRelay,
     move = moveRelay,
+    pauseMessage = relayPauseMessage,
     back = function() panel:Show() end,
 }
 
@@ -326,7 +335,7 @@ SlashCmdList.RUNELINGO = function(input)
         return
     elseif action == "status" then
         local running, queued, sent, dropped = relay.Status()
-        printStatus(running and L.relayOn or L.relayOff)
+        printStatus(relayPauseMessage() or (running and L.relayOn or L.relayOff))
         printStatus(L.relayCounts:format(queued, sent, dropped))
         return
     elseif input:match("^%s*relay%s*$") then

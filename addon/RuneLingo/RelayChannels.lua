@@ -9,7 +9,7 @@ local groups = {
     { "party", "Группа", "Party", CHAT_MSG_PARTY = 2, CHAT_MSG_PARTY_LEADER = 3 },
     { "raid", "Рейд", "Raid", CHAT_MSG_RAID = 7, CHAT_MSG_RAID_LEADER = 8 },
     { "raid_warning", "Объявления рейда", "Raid warning", CHAT_MSG_RAID_WARNING = 9 },
-    { "instance", "Группа подземелья", "Instance", CHAT_MSG_INSTANCE_CHAT = 10, CHAT_MSG_INSTANCE_CHAT_LEADER = 11 },
+    { "instance", "Подземелья и поля боя (/i)", "Dungeons and battlegrounds (/i)", CHAT_MSG_INSTANCE_CHAT = 10, CHAT_MSG_INSTANCE_CHAT_LEADER = 11 },
     { "guild", "Гильдия", "Guild", CHAT_MSG_GUILD = 4 },
     { "officer", "Офицеры", "Officer", CHAT_MSG_OFFICER = 6 },
     { "whisper", "Личные сообщения WoW", "WoW whispers", CHAT_MSG_WHISPER = 12, CHAT_MSG_WHISPER_INFORM = 13 },
