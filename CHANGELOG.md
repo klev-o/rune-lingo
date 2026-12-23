@@ -1,5 +1,11 @@
 # Changelog
 
+## Companion 0.15.1
+
+- Improves dungeon chat translation for loot rolls, weekly quests, full clears, portal requests, and directions.
+- Improves compact enchant listings in English and Russian, including gear slots, spell power, healing bonuses, and weapon types.
+- Updates the built-in Forever glossary with verified enchant names and adds regression coverage for compact listings.
+
 ## Companion 0.15.0
 
 - Adds a choice of 12 interface languages in Settings, using the same language list as chat translation.

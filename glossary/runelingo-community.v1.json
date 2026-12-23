@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "packId": "runelingo-community",
-  "version": 2,
+  "version": 3,
   "game": "wow-forever",
   "title": "RuneLingo — стартовый словарь сообщества",
   "languages": [
@@ -254,7 +254,17 @@
     "forever-soul-dust-ru": {
       "url": "https://www.wowhead.com/forever/ru/item=11083",
       "scope": "Название реагента WoW Forever"
-    }
+    },
+    "forever-enchant-lotus-claw-en": {"url": "https://www.wowhead.com/forever/spell=1294054", "scope": "Название чар WoW Forever"},
+    "forever-enchant-lotus-claw-ru": {"url": "https://www.wowhead.com/forever/ru/spell=1294054", "scope": "Название чар WoW Forever"},
+    "forever-enchant-insight-en": {"url": "https://www.wowhead.com/forever/spell=1248757", "scope": "Название чар WoW Forever"},
+    "forever-enchant-insight-ru": {"url": "https://www.wowhead.com/forever/ru/spell=1248757", "scope": "Название чар WoW Forever"},
+    "forever-enchant-revelation-en": {"url": "https://www.wowhead.com/forever/spell=1248805", "scope": "Название чар WoW Forever"},
+    "forever-enchant-revelation-ru": {"url": "https://www.wowhead.com/forever/ru/spell=1248805", "scope": "Название чар WoW Forever"},
+    "forever-enchant-recovery-en": {"url": "https://www.wowhead.com/forever/spell=1248760", "scope": "Название чар WoW Forever"},
+    "forever-enchant-recovery-ru": {"url": "https://www.wowhead.com/forever/ru/spell=1248760", "scope": "Название чар WoW Forever"},
+    "forever-enchant-wisdom-en": {"url": "https://www.wowhead.com/forever/spell=1219579", "scope": "Название чар WoW Forever"},
+    "forever-enchant-wisdom-ru": {"url": "https://www.wowhead.com/forever/ru/spell=1219579", "scope": "Название чар WoW Forever"}
   },
   "entries": [
     {
@@ -865,7 +875,8 @@
           "aliases": [
             "PST",
             "please send tell",
-            "whisper for details"
+            "whisper for details",
+            "/w me for details"
           ],
           "preferredSource": "runelingo-base"
         },
@@ -2092,7 +2103,9 @@
           "aliases": [
             "dungeons",
             "instance",
-            "instances"
+            "instances",
+            "dng",
+            "dung"
           ],
           "preferredSource": "runelingo-base"
         },
@@ -2194,7 +2207,22 @@
           "preferred": "ダンジョン",
           "preferredSource": "runelingo-base"
         }
-      }
+      },
+      "guards": [
+        {
+          "language": "en",
+          "forms": [
+            "dung"
+          ],
+          "requiresAny": [
+            "pull",
+            "group.boss",
+            "group.full-run",
+            "group.run",
+            "quest.weekly"
+          ]
+        }
+      ]
     },
     {
       "id": "raid",
@@ -2872,10 +2900,15 @@
           "to": "ru",
           "examples": [
             {
-              "source": "Pull the left pack first.",
-              "translation": "Сначала пуль левый пак."
+              "source": "should we pull both packs?",
+              "translation": "Пулим обе пачки?"
+            },
+            {
+              "source": "pull the boss back here",
+              "translation": "Подтяни босса сюда."
             }
-          ]
+          ],
+          "note": "In a dungeon, pull means агрить мобов or пулить. Preserve how many enemies and whether the speaker proposes it or gives an order."
         }
       ]
     },
@@ -7719,7 +7752,10 @@
       "forms": {
         "en": {
           "preferred": "Enchanting",
-          "preferredSource": "blizzard-professions-en"
+          "preferredSource": "blizzard-professions-en",
+          "aliases": [
+            "enchanting skill"
+          ]
         },
         "ru": {
           "preferred": "наложение чар",
@@ -8501,7 +8537,8 @@
           "aliases": [
             "enchants",
             "enchantments",
-            "enchantment"
+            "enchantment",
+            "enchant skill"
           ]
         },
         "ru": {
@@ -8571,7 +8608,13 @@
             "trade.weapon-enchant",
             "item.weapon",
             "item.two-handed",
-            "mats"
+            "mats",
+            "profession.enchanting",
+            "item.neck-slot",
+            "item.chest-slot",
+            "item.bracer-slot",
+            "stat.spell-power",
+            "trade.recipe"
           ]
         },
         {
@@ -8660,7 +8703,9 @@
             "зачарит",
             "зачаришь",
             "зачарите",
-            "чарнит"
+            "чарнит",
+            "зачарую огнём",
+            "зачарую огнем"
           ]
         },
         "de": {
@@ -8957,7 +9002,9 @@
         "en": {
           "preferred": "off-hand",
           "aliases": [
-            "offhand"
+            "offhand",
+            "offH",
+            "OH"
           ]
         },
         "ru": {
@@ -8968,7 +9015,9 @@
             "оффхэнд",
             "офхенд",
             "оффхенда",
-            "оффхендом"
+            "оффхендом",
+            "ох",
+            "оф хенд"
           ]
         },
         "de": {
@@ -8989,7 +9038,42 @@
             "off-hand"
           ]
         }
-      }
+      },
+      "guards": [
+        {
+          "language": "en",
+          "forms": [
+            "OH",
+            "offH"
+          ],
+          "requiresAny": [
+            "profession.enchanting",
+            "trade.enchant-noun",
+            "trade.enchant-verb",
+            "trade.enchanter",
+            "trade.weapon-enchant",
+            "stat.spirit",
+            "stat.intellect",
+            "item.main-hand"
+          ]
+        },
+        {
+          "language": "ru",
+          "forms": [
+            "ох"
+          ],
+          "requiresAny": [
+            "profession.enchanting",
+            "trade.enchant-noun",
+            "trade.enchant-verb",
+            "trade.enchanter",
+            "trade.weapon-enchant",
+            "stat.spirit",
+            "stat.intellect",
+            "item.main-hand"
+          ]
+        }
+      ]
     },
     {
       "id": "item.gear",
@@ -9749,7 +9833,8 @@
               "source": "кто скрафтит сумки? маты мои",
               "translation": "Who can craft bags? My mats."
             }
-          ]
+          ],
+          "note": "Trade work or работа in a paid craft offer is a crafting fee. За ваши реги + работа means using your mats plus a crafting fee."
         }
       ]
     },
@@ -12434,7 +12519,10 @@
             "private message",
             "whispers",
             "DM",
-            "PM"
+            "PM",
+            "/w me",
+            "/w you",
+            "whisper me"
           ]
         },
         "ru": {
@@ -14899,7 +14987,8 @@
           "preferred": "Stormwind",
           "aliases": [
             "Stormwind City",
-            "SW"
+            "SW",
+            "Stormgrad"
           ]
         },
         "ru": {
@@ -16118,7 +16207,11 @@
           "aliases": [
             "full clear",
             "full dungeon run",
-            "full raid clear"
+            "full raid clear",
+            "full dungeon",
+            "full dng",
+            "full clear run",
+            "clear the whole dungeon"
           ]
         },
         "ru": {
@@ -16130,7 +16223,9 @@
             "фулл ран",
             "фул ран",
             "фулл зачистка",
-            "фулл проход"
+            "фулл проход",
+            "фулл данж",
+            "фулл инст"
           ]
         },
         "de": {
@@ -16158,11 +16253,11 @@
           "to": "ru",
           "examples": [
             {
-              "source": "LFM BRD full clear, need 2 dps.",
-              "translation": "Добираем 2 ДД в ГЧГ на полную зачистку."
+              "source": "doing full clear, not quest only",
+              "translation": "Проходим весь данж, а не только квест."
             }
           ],
-          "note": "Сохраняй условие «полный заход» в объявлении о наборе."
+          "note": "Full run, full clear and full dng mean going through the entire dungeon. Distinguish a full clear from a party having no free spots."
         },
         {
           "from": "ru",
@@ -16273,7 +16368,13 @@
         "en": {
           "preferred": "portal",
           "aliases": [
-            "portals"
+            "portals",
+            "port to",
+            "port me",
+            "port us",
+            "can you port",
+            "mage portal",
+            "mage portals"
           ]
         },
         "ru": {
@@ -16315,8 +16416,23 @@
       "guards": [
         {
           "language": "ru",
-          "forms": ["порт", "порта", "порту", "портом", "порты"],
-          "requiresAny": ["wtb", "wts", "area.darnassus", "area.ironforge", "area.stormwind", "area.orgrimmar", "area.undercity", "area.thunder-bluff"]
+          "forms": [
+            "порт",
+            "порта",
+            "порту",
+            "портом",
+            "порты"
+          ],
+          "requiresAny": [
+            "wtb",
+            "wts",
+            "area.darnassus",
+            "area.ironforge",
+            "area.stormwind",
+            "area.orgrimmar",
+            "area.undercity",
+            "area.thunder-bluff"
+          ]
         }
       ],
       "usage": [
@@ -16332,6 +16448,17 @@
             {
               "source": "продам порт в стальгорн",
               "translation": "Selling a portal to Ironforge."
+            }
+          ]
+        },
+        {
+          "from": "en",
+          "to": "ru",
+          "note": "In travel requests, port is short for a mage portal. Preserve who offers it and who asks for it. In a city is the seller location; to a city is the portal destination.",
+          "examples": [
+            {
+              "source": "can you port me somewhere else?",
+              "translation": "Можешь открыть мне портал в другое место?"
             }
           ]
         }
@@ -16410,7 +16537,14 @@
             "bossowie"
           ]
         }
-      }
+      },
+      "usage": [
+        {
+          "from": "en",
+          "to": "ru",
+          "note": "Words like underneath and below describe the boss location or floor. In a short dungeon update, \"boss down below\" means \"босс внизу\"."
+        }
+      ]
     },
     {
       "id": "group.last-boss",
@@ -16787,7 +16921,8 @@
           "preferred": "сила заклинаний",
           "aliases": [
             "силы заклинаний",
-            "спд"
+            "спд",
+            "сп"
           ]
         },
         "de": {
@@ -16836,7 +16971,25 @@
             "item.gear",
             "item.trinket",
             "item.weapon",
-            "trade.enchant-noun"
+            "trade.enchant-noun",
+            "profession.enchanting",
+            "item.bracer-slot",
+            "stat.healing-power"
+          ]
+        },
+        {
+          "language": "ru",
+          "forms": [
+            "сп"
+          ],
+          "requiresAny": [
+            "profession.enchanting",
+            "trade.enchant-noun",
+            "trade.enchant-verb",
+            "trade.enchanter",
+            "trade.weapon-enchant",
+            "stat.healing-power",
+            "item.bracer-slot"
           ]
         }
       ]
@@ -17152,7 +17305,8 @@
             "энху",
             "энхом",
             "энхи",
-            "энхов"
+            "энхов",
+            "энх шама"
           ]
         },
         "de": {
@@ -17184,6 +17338,11 @@
               "translation": "У кого-нибудь есть энх-шаман на этот рейд?"
             }
           ]
+        },
+        {
+          "from": "ru",
+          "to": "en",
+          "note": "In raid recruitment, Энх is an Enhancement Shaman, the class specialization."
         }
       ],
       "guards": [
@@ -18075,15 +18234,45 @@
       "category": "world",
       "matchMode": "hint",
       "forms": {
-        "en": { "preferred": "weekly quest", "aliases": ["weekly objective"] },
+        "en": {
+          "preferred": "weekly quest",
+          "aliases": [
+            "weekly objective",
+            "weekly",
+            "rush weekly",
+            "weekly run"
+          ]
+        },
         "ru": {
           "preferred": "еженедельное задание",
-          "aliases": ["еженедельный квест", "виклик", "виклика", "виклику", "викликом", "виклике", "уиклик", "уиклика", "уиклику", "уикликом", "уиклике"]
+          "aliases": [
+            "еженедельный квест",
+            "виклик",
+            "виклика",
+            "виклику",
+            "викликом",
+            "виклике",
+            "уиклик",
+            "уиклика",
+            "уиклику",
+            "уикликом",
+            "уиклике",
+            "виклтик",
+            "виклитик"
+          ]
         },
-        "de": { "preferred": "wöchentliche Quest" },
-        "es": { "preferred": "misión semanal" },
-        "pl": { "preferred": "zadanie tygodniowe" },
-        "uk": { "preferred": "щотижневе завдання" }
+        "de": {
+          "preferred": "wöchentliche Quest"
+        },
+        "es": {
+          "preferred": "misión semanal"
+        },
+        "pl": {
+          "preferred": "zadanie tygodniowe"
+        },
+        "uk": {
+          "preferred": "щотижневе завдання"
+        }
       },
       "usage": [
         {
@@ -18095,6 +18284,32 @@
               "source": "кто-нибудь помогите с викликом на 3 победы плз",
               "translation": "Can someone help me with the weekly quest for 3 wins, please?"
             }
+          ]
+        },
+        {
+          "from": "en",
+          "to": "ru",
+          "note": "In a dungeon run, weekly means the weekly quest (виклик). Rush weekly means doing just that objective quickly. Full means clearing the dungeon when offered as the other option.",
+          "examples": [
+            {
+              "source": "quick weekly or a full clear?",
+              "translation": "Быстро делаем виклик или проходим данж целиком?"
+            }
+          ]
+        }
+      ],
+      "guards": [
+        {
+          "language": "en",
+          "forms": [
+            "weekly"
+          ],
+          "requiresAny": [
+            "dungeon",
+            "group.run",
+            "group.full-run",
+            "group.boss",
+            "quest"
           ]
         }
       ]
@@ -18271,7 +18486,7 @@
               "translation": "Looking for one more healer for our raid team. We raid on Wednesdays."
             }
           ],
-          "note": "Статик — постоянный состав для рейдов. Используй raid team, а для времени сбора — raid time."
+          "note": "In raid recruitment, 10ппл/20ппл means team size: 10-player or 20-player raids. Keep the requested roles as a list."
         }
       ]
     },
@@ -18294,7 +18509,8 @@
             "вечерний прайм",
             "прайм рейда",
             "рейдовые праймы",
-            "рт"
+            "рт",
+            "рейд тайм"
           ]
         }
       },
@@ -18317,7 +18533,7 @@
         {
           "from": "ru",
           "to": "en",
-          "note": "RT or РТ in a recruitment post is the raid schedule; copy the days, hours and time zone."
+          "note": "РТ is the raid schedule. Read a bare number after с or в followed by a time zone as the hour, not a calendar date. Preserve the time zone, days and stated hours."
         }
       ]
     },
@@ -18547,10 +18763,30 @@
           "aliases": [
             "скорости бега",
             "скорость передвижения",
-            "скорости передвижения"
+            "скорости передвижения",
+            "мувспид",
+            "спид",
+            "к скорости бега",
+            "на бег"
           ]
         }
-      }
+      },
+      "guards": [
+        {
+          "language": "ru",
+          "forms": [
+            "спид",
+            "на бег"
+          ],
+          "requiresAny": [
+            "profession.enchanting",
+            "trade.enchant-noun",
+            "trade.enchant-verb",
+            "trade.enchanter",
+            "trade.weapon-enchant"
+          ]
+        }
+      ]
     },
     {
       "id": "stat.stamina",
@@ -18571,7 +18807,8 @@
             "стамины",
             "стамину",
             "вынос",
-            "выноса"
+            "выноса",
+            "вын"
           ]
         }
       },
@@ -18588,6 +18825,21 @@
             "trade.enchanter",
             "item.gear"
           ]
+        },
+        {
+          "language": "ru",
+          "forms": [
+            "вын"
+          ],
+          "requiresAny": [
+            "profession.enchanting",
+            "trade.enchant-noun",
+            "trade.enchant-verb",
+            "trade.enchanter",
+            "trade.weapon-enchant",
+            "item.bracer-slot",
+            "item.gear"
+          ]
         }
       ]
     },
@@ -18597,7 +18849,10 @@
       "matchMode": "hint",
       "forms": {
         "en": {
-          "preferred": "agility"
+          "preferred": "agility",
+          "aliases": [
+            "agi"
+          ]
         },
         "ru": {
           "preferred": "ловкость",
@@ -18605,10 +18860,47 @@
             "ловкости",
             "ловку",
             "ловка",
-            "ловки"
+            "ловки",
+            "лвк",
+            "ловк"
           ]
         }
-      }
+      },
+      "guards": [
+        {
+          "language": "en",
+          "forms": [
+            "agi"
+          ],
+          "requiresAny": [
+            "profession.enchanting",
+            "trade.enchant-noun",
+            "trade.enchant-verb",
+            "trade.enchanter",
+            "trade.weapon-enchant",
+            "stat.strength",
+            "item.gear",
+            "stat.stamina"
+          ]
+        },
+        {
+          "language": "ru",
+          "forms": [
+            "лвк",
+            "ловк"
+          ],
+          "requiresAny": [
+            "profession.enchanting",
+            "trade.enchant-noun",
+            "trade.enchant-verb",
+            "trade.enchanter",
+            "trade.weapon-enchant",
+            "item.bracer-slot",
+            "item.glove-slot",
+            "stat.strength"
+          ]
+        }
+      ]
     },
     {
       "id": "stat.strength",
@@ -18616,7 +18908,10 @@
       "matchMode": "hint",
       "forms": {
         "en": {
-          "preferred": "strength"
+          "preferred": "strength",
+          "aliases": [
+            "str"
+          ]
         },
         "ru": {
           "preferred": "сила",
@@ -18642,6 +18937,22 @@
             "stat.stamina",
             "stat.agility",
             "item.chest-slot"
+          ]
+        },
+        {
+          "language": "en",
+          "forms": [
+            "str"
+          ],
+          "requiresAny": [
+            "profession.enchanting",
+            "trade.enchant-noun",
+            "trade.enchant-verb",
+            "trade.enchanter",
+            "trade.weapon-enchant",
+            "stat.agility",
+            "stat.stamina",
+            "item.gear"
           ]
         }
       ]
@@ -18686,7 +18997,10 @@
       "matchMode": "hint",
       "forms": {
         "en": {
-          "preferred": "intellect"
+          "preferred": "intellect",
+          "aliases": [
+            "int"
+          ]
         },
         "ru": {
           "preferred": "интеллект",
@@ -18695,10 +19009,45 @@
             "интеллекту",
             "инте",
             "инта",
-            "инту"
+            "инту",
+            "инт",
+            "инты"
           ]
         }
-      }
+      },
+      "guards": [
+        {
+          "language": "en",
+          "forms": [
+            "int"
+          ],
+          "requiresAny": [
+            "profession.enchanting",
+            "trade.enchant-noun",
+            "trade.enchant-verb",
+            "trade.enchanter",
+            "trade.weapon-enchant",
+            "item.off-hand",
+            "stat.agility"
+          ]
+        },
+        {
+          "language": "ru",
+          "forms": [
+            "инт",
+            "инты",
+            "инту"
+          ],
+          "requiresAny": [
+            "profession.enchanting",
+            "trade.enchant-noun",
+            "trade.enchant-verb",
+            "trade.enchanter",
+            "trade.weapon-enchant",
+            "item.off-hand"
+          ]
+        }
+      ]
     },
     {
       "id": "item.chest-slot",
@@ -18708,7 +19057,8 @@
         "en": {
           "preferred": "chest piece",
           "aliases": [
-            "chest slot"
+            "chest slot",
+            "chest"
           ]
         },
         "ru": {
@@ -18719,10 +19069,41 @@
             "нагрудники",
             "грудак",
             "грудака",
-            "грудаку"
+            "грудаку",
+            "чест",
+            "грудь"
           ]
         }
-      }
+      },
+      "guards": [
+        {
+          "language": "ru",
+          "forms": [
+            "чест",
+            "грудь"
+          ],
+          "requiresAny": [
+            "profession.enchanting",
+            "trade.enchant-noun",
+            "trade.enchant-verb",
+            "trade.enchanter",
+            "trade.weapon-enchant"
+          ]
+        },
+        {
+          "language": "en",
+          "forms": [
+            "chest"
+          ],
+          "requiresAny": [
+            "profession.enchanting",
+            "trade.enchant-noun",
+            "trade.enchant-verb",
+            "trade.enchanter",
+            "trade.weapon-enchant"
+          ]
+        }
+      ]
     },
     {
       "id": "trade.lockbox",
@@ -19039,7 +19420,10 @@
       "forms": {
         "en": {
           "preferred": "Fiery Weapon",
-          "preferredSource": "forever-fiery-weapon-en"
+          "preferredSource": "forever-fiery-weapon-en",
+          "aliases": [
+            "Fiery"
+          ]
         },
         "ru": {
           "preferred": "огненное оружие",
@@ -19050,7 +19434,8 @@
             "огненные чары",
             "огненными чарами",
             "огенными чарами",
-            "чары для оружия: огненное оружие"
+            "чары для оружия: огненное оружие",
+            "огн. оружие"
           ]
         }
       },
@@ -19065,7 +19450,8 @@
             "огненные чары",
             "огненными чарами",
             "огенными чарами",
-            "чары для оружия: огненное оружие"
+            "чары для оружия: огненное оружие",
+            "огн. оружие"
           ],
           "requiresAny": [
             "wtb",
@@ -19074,6 +19460,20 @@
             "trade.enchant-noun",
             "profession.enchanting",
             "trade.enchanter"
+          ]
+        },
+        {
+          "language": "en",
+          "forms": [
+            "Fiery"
+          ],
+          "requiresAny": [
+            "profession.enchanting",
+            "trade.enchant-noun",
+            "trade.enchant-verb",
+            "trade.enchanter",
+            "trade.weapon-enchant",
+            "enchant.crusader"
           ]
         }
       ],
@@ -19098,7 +19498,8 @@
           "preferred": "рыцарь",
           "aliases": [
             "чары рыцарь",
-            "чары на рыцаря"
+            "чары на рыцаря",
+            "чары для оружия: рыцарь"
           ]
         }
       },
@@ -19108,13 +19509,27 @@
           "forms": [
             "рыцарь",
             "чары рыцарь",
-            "чары на рыцаря"
+            "чары на рыцаря",
+            "чары для оружия: рыцарь"
           ],
           "requiresAny": [
             "trade.enchant-verb",
             "trade.enchant-noun",
             "profession.enchanting",
             "enchant.fiery-weapon"
+          ]
+        },
+        {
+          "language": "en",
+          "forms": [
+            "Crusader"
+          ],
+          "requiresAny": [
+            "profession.enchanting",
+            "trade.enchant-noun",
+            "trade.enchant-verb",
+            "trade.enchanter",
+            "trade.weapon-enchant"
           ]
         }
       ]
@@ -19172,7 +19587,11 @@
       "matchMode": "hint",
       "forms": {
         "en": {
-          "preferred": "bracers"
+          "preferred": "bracers",
+          "aliases": [
+            "bracer",
+            "wrist enchants"
+          ]
         },
         "ru": {
           "preferred": "наручи",
@@ -19182,10 +19601,30 @@
             "наручами",
             "наручах",
             "брасы",
-            "брасов"
+            "брасов",
+            "запы",
+            "запов",
+            "запы на"
           ]
         }
-      }
+      },
+      "guards": [
+        {
+          "language": "ru",
+          "forms": [
+            "запы",
+            "запов",
+            "запы на"
+          ],
+          "requiresAny": [
+            "profession.enchanting",
+            "trade.enchant-noun",
+            "trade.enchant-verb",
+            "trade.enchanter",
+            "trade.weapon-enchant"
+          ]
+        }
+      ]
     },
     {
       "id": "item.glove-slot",
@@ -19201,10 +19640,29 @@
             "перчаток",
             "перчаткам",
             "перчатками",
-            "перчатках"
+            "перчатках",
+            "перчи",
+            "перчей"
           ]
         }
-      }
+      },
+      "guards": [
+        {
+          "language": "ru",
+          "forms": [
+            "перчи",
+            "перчей"
+          ],
+          "requiresAny": [
+            "profession.enchanting",
+            "trade.enchant-noun",
+            "trade.enchant-verb",
+            "trade.enchanter",
+            "trade.weapon-enchant",
+            "trade.enchant-offer"
+          ]
+        }
+      ]
     },
     {
       "id": "group.invite-verb",
@@ -19248,7 +19706,11 @@
       "matchMode": "hint",
       "forms": {
         "en": {
-          "preferred": "necklace"
+          "preferred": "necklace",
+          "aliases": [
+            "neck",
+            "neck slot"
+          ]
         },
         "ru": {
           "preferred": "шея",
@@ -19256,7 +19718,12 @@
             "шею",
             "на шею",
             "ожерелье",
-            "ожерелья"
+            "ожерелья",
+            "некля",
+            "неклю",
+            "некле",
+            "некли",
+            "шеи"
           ]
         }
       },
@@ -19275,6 +19742,36 @@
             "trade.enchant-verb",
             "trade.enchanter",
             "profession.enchanting"
+          ]
+        },
+        {
+          "language": "ru",
+          "forms": [
+            "некля",
+            "неклю",
+            "некле",
+            "некли",
+            "шеи"
+          ],
+          "requiresAny": [
+            "profession.enchanting",
+            "trade.enchant-noun",
+            "trade.enchant-verb",
+            "trade.enchanter",
+            "trade.weapon-enchant"
+          ]
+        },
+        {
+          "language": "en",
+          "forms": [
+            "neck"
+          ],
+          "requiresAny": [
+            "profession.enchanting",
+            "trade.enchant-noun",
+            "trade.enchant-verb",
+            "trade.enchanter",
+            "trade.weapon-enchant"
           ]
         }
       ]
@@ -19297,6 +19794,572 @@
           "preferredSource": "forever-soul-dust-ru"
         }
       }
+    },
+    {
+      "id": "loot.need-roll",
+      "category": "loot",
+      "matchMode": "hint",
+      "forms": {
+        "en": {
+          "preferred": "roll Need",
+          "aliases": [
+            "go need",
+            "rolled need",
+            "press need",
+            "click need",
+            "hit need",
+            "choose need"
+          ]
+        },
+        "ru": {
+          "preferred": "кидать Need",
+          "aliases": [
+            "жать нид",
+            "нажать нид"
+          ]
+        }
+      },
+      "usage": [
+        {
+          "from": "en",
+          "to": "ru",
+          "note": "Need is the loot roll option here. Go/press/roll Need means жать Need or кидать Need. Ordinary need in the same sentence still means нужно. Keep the name of the player being addressed.",
+          "examples": [
+            {
+              "source": "please do not roll need on items you cannot use",
+              "translation": "Не жми Need на вещах, которые тебе не подходят."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "group.cave",
+      "category": "group",
+      "matchMode": "hint",
+      "forms": {
+        "en": {
+          "preferred": "cave",
+          "aliases": [
+            "caves"
+          ]
+        },
+        "ru": {
+          "preferred": "пещера",
+          "aliases": [
+            "пещере",
+            "пещеру"
+          ]
+        }
+      }
+    },
+    {
+      "id": "group.clear-status",
+      "category": "group",
+      "matchMode": "hint",
+      "forms": {
+        "en": {
+          "preferred": "cleared",
+          "aliases": [
+            "clear",
+            "clean"
+          ]
+        },
+        "ru": {
+          "preferred": "зачищено"
+        }
+      },
+      "usage": [
+        {
+          "from": "en",
+          "to": "ru",
+          "note": "When a room or cave is named first and followed by clear or clean, it is a report that the area is already clear. An imperative clear the room is an instruction to clear it."
+        }
+      ],
+      "guards": [
+        {
+          "language": "en",
+          "forms": [
+            "clear",
+            "clean",
+            "cleared"
+          ],
+          "requiresAny": [
+            "group.cave",
+            "dungeon",
+            "group.boss"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "group.drop-opening",
+      "category": "group",
+      "matchMode": "hint",
+      "forms": {
+        "en": {
+          "preferred": "hole",
+          "aliases": [
+            "opening",
+            "drop hole"
+          ]
+        },
+        "ru": {
+          "preferred": "яма"
+        }
+      },
+      "usage": [
+        {
+          "from": "en",
+          "to": "ru",
+          "note": "In dungeon directions, a hole is a physical opening you may jump into. Keep where it is and whether it is above or below the group."
+        }
+      ]
+    },
+    {
+      "id": "group.willing",
+      "category": "group",
+      "matchMode": "hint",
+      "forms": {
+        "en": {
+          "preferred": "up for",
+          "aliases": [
+            "down for"
+          ]
+        },
+        "ru": {
+          "preferred": "согласен на"
+        }
+      },
+      "usage": [
+        {
+          "from": "en",
+          "to": "ru",
+          "note": "Up for and down for mean willing to do something. Up for both accepts either of the two proposed options."
+        }
+      ]
+    },
+    {
+      "id": "stat.healing-power",
+      "category": "stat",
+      "matchMode": "hint",
+      "forms": {
+        "en": {
+          "preferred": "healing power",
+          "aliases": [
+            "bonus healing",
+            "healing bonus"
+          ]
+        },
+        "ru": {
+          "preferred": "бонус к лечению",
+          "aliases": [
+            "бонус исцеления",
+            "бх",
+            "бонус хила"
+          ]
+        }
+      },
+      "guards": [
+        {
+          "language": "ru",
+          "forms": [
+            "бх"
+          ],
+          "requiresAny": [
+            "profession.enchanting",
+            "trade.enchant-noun",
+            "trade.enchant-verb",
+            "trade.enchanter",
+            "trade.weapon-enchant",
+            "item.bracer-slot",
+            "stat.spell-power"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "trade.enchant-offer",
+      "category": "trade",
+      "matchMode": "exact",
+      "forms": {
+        "en": {
+          "preferred": "offering enchants",
+          "aliases": [
+            "lfw",
+            "looking for work"
+          ]
+        },
+        "ru": {
+          "preferred": "предлагаю чары",
+          "aliases": [
+            "принимаю заказы"
+          ]
+        }
+      },
+      "guards": [
+        {
+          "language": "en",
+          "forms": [
+            "lfw",
+            "looking for work"
+          ],
+          "requiresAny": [
+            "profession.enchanting",
+            "trade.enchant-noun",
+            "trade.enchant-verb",
+            "trade.enchanter",
+            "trade.weapon-enchant",
+            "enchant.crusader",
+            "item.bracer-slot"
+          ]
+        },
+        {
+          "language": "ru",
+          "forms": [
+            "принимаю заказы"
+          ],
+          "requiresAny": [
+            "profession.enchanting",
+            "trade.enchant-noun",
+            "trade.enchant-verb",
+            "trade.enchanter",
+            "trade.weapon-enchant"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "trade.crafting-fee",
+      "category": "trade",
+      "matchMode": "hint",
+      "forms": {
+        "en": {
+          "preferred": "crafting fee",
+          "aliases": [
+            "craft fee",
+            "fee for crafting"
+          ]
+        },
+        "ru": {
+          "preferred": "плата за крафт",
+          "aliases": [
+            "за работу",
+            "плюс работа",
+            "+ работа"
+          ]
+        }
+      },
+      "guards": [
+        {
+          "language": "ru",
+          "forms": [
+            "за работу",
+            "плюс работа",
+            "+ работа"
+          ],
+          "requiresAny": [
+            "mats",
+            "trade.your-mats",
+            "trade.my-mats",
+            "trade.craft",
+            "trade.enchant-verb"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "combat.remove-curse",
+      "category": "combat",
+      "matchMode": "hint",
+      "forms": {
+        "en": {
+          "preferred": "remove curse",
+          "aliases": [
+            "dispel curse",
+            "decurse"
+          ]
+        },
+        "ru": {
+          "preferred": "снять проклятие",
+          "aliases": [
+            "сними проклятие",
+            "снять проклятье"
+          ]
+        },
+        "fr": {
+          "preferred": "dissiper la malédiction",
+          "aliases": [
+            "dissip mal",
+            "dissip malédiction",
+            "dissipe malédiction"
+          ]
+        }
+      },
+      "usage": [
+        {
+          "from": "fr",
+          "to": "ru",
+          "note": "Dissip mal is a request to dispel a curse. Use a short in-game command and keep any player name as written."
+        }
+      ]
+    },
+    {
+      "id": "enchant.lotus-claw",
+      "category": "trade",
+      "matchMode": "exact",
+      "forms": {
+        "en": {
+          "preferred": "Lotus Claw",
+          "aliases": [
+            "Enchant Gloves - Lotus Claw"
+          ],
+          "preferredSource": "forever-enchant-lotus-claw-en"
+        },
+        "ru": {
+          "preferred": "Лотосовый коготь",
+          "aliases": [
+            "Чары для перчаток: лотосовый коготь",
+            "коготь лотоса"
+          ],
+          "preferredSource": "forever-enchant-lotus-claw-ru"
+        }
+      },
+      "guards": [
+        {
+          "language": "en",
+          "forms": [
+            "Lotus Claw"
+          ],
+          "requiresAny": [
+            "profession.enchanting",
+            "trade.enchant-noun",
+            "trade.enchant-verb",
+            "trade.enchanter",
+            "trade.weapon-enchant",
+            "trade.enchant-offer"
+          ]
+        },
+        {
+          "language": "ru",
+          "forms": [
+            "Лотосовый коготь",
+            "коготь лотоса"
+          ],
+          "requiresAny": [
+            "profession.enchanting",
+            "trade.enchant-noun",
+            "trade.enchant-verb",
+            "trade.enchanter",
+            "trade.weapon-enchant",
+            "trade.enchant-offer"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "enchant.insight",
+      "category": "trade",
+      "matchMode": "exact",
+      "forms": {
+        "en": {
+          "preferred": "Insight",
+          "aliases": [
+            "Enchant Weapon - Insight"
+          ],
+          "preferredSource": "forever-enchant-insight-en"
+        },
+        "ru": {
+          "preferred": "Озарение",
+          "aliases": [
+            "Чары для оружия: озарение"
+          ],
+          "preferredSource": "forever-enchant-insight-ru"
+        }
+      },
+      "guards": [
+        {
+          "language": "en",
+          "forms": [
+            "Insight"
+          ],
+          "requiresAny": [
+            "profession.enchanting",
+            "trade.enchant-noun",
+            "trade.enchant-verb",
+            "trade.enchanter",
+            "trade.weapon-enchant",
+            "trade.enchant-offer"
+          ]
+        },
+        {
+          "language": "ru",
+          "forms": [
+            "Озарение"
+          ],
+          "requiresAny": [
+            "profession.enchanting",
+            "trade.enchant-noun",
+            "trade.enchant-verb",
+            "trade.enchanter",
+            "trade.weapon-enchant",
+            "trade.enchant-offer"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "enchant.revelation",
+      "category": "trade",
+      "matchMode": "exact",
+      "forms": {
+        "en": {
+          "preferred": "Revelation",
+          "aliases": [
+            "Enchant Weapon - Revelation"
+          ],
+          "preferredSource": "forever-enchant-revelation-en"
+        },
+        "ru": {
+          "preferred": "Откровение",
+          "aliases": [
+            "Чары для оружия: откровение"
+          ],
+          "preferredSource": "forever-enchant-revelation-ru"
+        }
+      },
+      "guards": [
+        {
+          "language": "en",
+          "forms": [
+            "Revelation"
+          ],
+          "requiresAny": [
+            "profession.enchanting",
+            "trade.enchant-noun",
+            "trade.enchant-verb",
+            "trade.enchanter",
+            "trade.weapon-enchant",
+            "trade.enchant-offer"
+          ]
+        },
+        {
+          "language": "ru",
+          "forms": [
+            "Откровение"
+          ],
+          "requiresAny": [
+            "profession.enchanting",
+            "trade.enchant-noun",
+            "trade.enchant-verb",
+            "trade.enchanter",
+            "trade.weapon-enchant",
+            "trade.enchant-offer"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "enchant.recovery",
+      "category": "trade",
+      "matchMode": "exact",
+      "forms": {
+        "en": {
+          "preferred": "Recovery",
+          "aliases": [
+            "Enchant Weapon - Recovery"
+          ],
+          "preferredSource": "forever-enchant-recovery-en"
+        },
+        "ru": {
+          "preferred": "Восстановление",
+          "aliases": [
+            "Чары для оружия: восстановление"
+          ],
+          "preferredSource": "forever-enchant-recovery-ru"
+        }
+      },
+      "guards": [
+        {
+          "language": "en",
+          "forms": [
+            "Recovery"
+          ],
+          "requiresAny": [
+            "profession.enchanting",
+            "trade.enchant-noun",
+            "trade.enchant-verb",
+            "trade.enchanter",
+            "trade.weapon-enchant",
+            "trade.enchant-offer"
+          ]
+        },
+        {
+          "language": "ru",
+          "forms": [
+            "Восстановление"
+          ],
+          "requiresAny": [
+            "profession.enchanting",
+            "trade.enchant-noun",
+            "trade.enchant-verb",
+            "trade.enchanter",
+            "trade.weapon-enchant",
+            "trade.enchant-offer"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "enchant.wisdom",
+      "category": "trade",
+      "matchMode": "exact",
+      "forms": {
+        "en": {
+          "preferred": "Wisdom",
+          "aliases": [
+            "Enchant Off-Hand - Wisdom"
+          ],
+          "preferredSource": "forever-enchant-wisdom-en"
+        },
+        "ru": {
+          "preferred": "Мудрость",
+          "aliases": [
+            "Чары для предмета в левой руке - мудрость"
+          ],
+          "preferredSource": "forever-enchant-wisdom-ru"
+        }
+      },
+      "guards": [
+        {
+          "language": "en",
+          "forms": [
+            "Wisdom"
+          ],
+          "requiresAny": [
+            "profession.enchanting",
+            "trade.enchant-noun",
+            "trade.enchant-verb",
+            "trade.enchanter",
+            "trade.weapon-enchant",
+            "trade.enchant-offer"
+          ]
+        },
+        {
+          "language": "ru",
+          "forms": [
+            "Мудрость"
+          ],
+          "requiresAny": [
+            "profession.enchanting",
+            "trade.enchant-noun",
+            "trade.enchant-verb",
+            "trade.enchanter",
+            "trade.weapon-enchant",
+            "trade.enchant-offer"
+          ]
+        }
+      ]
     }
   ],
   "scenarios": [
@@ -19437,13 +20500,41 @@
         [
           "trade.enchant-noun",
           "item.glove-slot"
+        ],
+        [
+          "profession.enchanting",
+          "stat.agility"
+        ],
+        [
+          "profession.enchanting",
+          "stat.stamina"
+        ],
+        [
+          "profession.enchanting",
+          "item.bracer-slot"
+        ],
+        [
+          "trade.enchant-noun",
+          "stat.spell-power"
+        ],
+        [
+          "trade.enchant-noun",
+          "trade.recipe"
+        ],
+        [
+          "trade.enchant-offer"
         ]
       ],
       "usage": [
         {
           "from": "ru",
           "to": "en",
-          "note": "Each price in parentheses ends one option. Copy its slot, stat, amount and price together. A following 'на' plus a stat is another option for the previous slot; join with 'or'. Term guide: перчатки = gloves, наручи = bracers, нагрудник = chest, выносливость = stamina, скорость бега = run speed, ваши реги + чай = your mats plus a tip."
+          "note": "Translate as a list of enchants. The opening profession number is the seller's skill, not the equipment level. Each slot, stat, amount, price and mats owner stays with its own option. Use 'or' for an alternate stat on the same slot. ЛВК = agility, СПД/СП = spell power, ХИЛ/БХ with a number = healing power, СПИД = run speed, запы = bracers, шея = necklace."
+        },
+        {
+          "from": "en",
+          "to": "ru",
+          "note": "Keep every named enchant, slot, stat, amount and mats owner. Neck enchants = чары на ожерелья; STR = сила, AGI = ловкость, SP = сила заклинаний, STAM = выносливость. Generic haste = скорость; boot speed = скорость бега. LFW offers a service, AH is the auction house, and /w me means пиши в личку. Keep the meeting location and skill level."
         }
       ],
       "exampleEntryIds": [
@@ -19528,6 +20619,31 @@
       ],
       "exampleEntryIds": [
         "trade.arcanite-cooldown"
+      ]
+    },
+    {
+      "id": "trade.mage-service",
+      "category": "trade",
+      "anyOf": [
+        [
+          "group.portal",
+          "wts"
+        ],
+        [
+          "group.portal",
+          "class.mage"
+        ]
+      ],
+      "usage": [
+        {
+          "from": "en",
+          "to": "ru",
+          "note": "Mage portals are порталы мага or просто порталы; the seller is offering a service. In a city means where the seller is working. To a city is the destination. /w me asks the reader to message the seller."
+        }
+      ],
+      "exampleEntryIds": [
+        "group.portal",
+        "group.whisper"
       ]
     }
   ],
@@ -20585,6 +21701,183 @@
       ],
       "reference": "Can anyone enchant a necklace?",
       "criterion": "Шея в контексте экипировки обозначает слот украшения."
+    },
+    {
+      "id": "dec23-loot-need",
+      "from": "en",
+      "to": "ru",
+      "source": "don't go need on it if you can't equip it",
+      "expectedHints": [
+        "loot.need-roll"
+      ],
+      "reference": "Не жми Need, если не можешь надеть эту вещь.",
+      "criterion": "Проверка игрового значения и соседних слов."
+    },
+    {
+      "id": "dec23-ordinary-need",
+      "from": "en",
+      "to": "ru",
+      "source": "I need some water",
+      "expectedHints": [],
+      "reference": "Мне нужно немного воды.",
+      "criterion": "Проверка игрового значения и соседних слов.",
+      "excludedHints": [
+        "loot.need-roll"
+      ]
+    },
+    {
+      "id": "dec23-weekly-or-full",
+      "from": "en",
+      "to": "ru",
+      "source": "rush weekly or do a full clear?",
+      "expectedHints": [
+        "quest.weekly",
+        "group.full-run"
+      ],
+      "reference": "Быстро делаем виклик или проходим данж целиком?",
+      "criterion": "Проверка игрового значения и соседних слов."
+    },
+    {
+      "id": "dec23-dungeon-abbreviation",
+      "from": "en",
+      "to": "ru",
+      "source": "we can do full dng now",
+      "expectedHints": [
+        "dungeon",
+        "group.full-run"
+      ],
+      "reference": "Сейчас можем пройти весь данж.",
+      "criterion": "Проверка игрового значения и соседних слов."
+    },
+    {
+      "id": "dec23-cave-clear",
+      "from": "en",
+      "to": "ru",
+      "source": "cave clear, move up",
+      "expectedHints": [
+        "group.cave",
+        "group.clear-status"
+      ],
+      "reference": "Пещера зачищена, поднимайтесь.",
+      "criterion": "Проверка игрового значения и соседних слов."
+    },
+    {
+      "id": "dec23-portal-request",
+      "from": "en",
+      "to": "ru",
+      "source": "can you port me to SW?",
+      "expectedHints": [
+        "group.portal",
+        "area.stormwind"
+      ],
+      "reference": "Можешь открыть мне портал в Штормград?",
+      "criterion": "Проверка игрового значения и соседних слов."
+    },
+    {
+      "id": "dec23-dispel-curse",
+      "from": "fr",
+      "to": "ru",
+      "source": "dissip mal stp",
+      "expectedHints": [
+        "combat.remove-curse"
+      ],
+      "reference": "Сними проклятие, плиз.",
+      "criterion": "Проверка игрового значения и соседних слов."
+    },
+    {
+      "id": "dec23-enchant-stats-variants",
+      "from": "ru",
+      "to": "en",
+      "source": "инчант 275, запы +8спд, +24 бх, некля на лвк",
+      "expectedHints": [
+        "trade.enchant-noun",
+        "item.bracer-slot",
+        "stat.healing-power",
+        "item.neck-slot",
+        "stat.agility"
+      ],
+      "reference": "Enchanting 275. Bracers +8 spell power, +24 healing power; agility on necklaces.",
+      "criterion": "Проверка игрового значения и соседних слов."
+    },
+    {
+      "id": "dec23-enchant-en",
+      "from": "en",
+      "to": "ru",
+      "source": "LFW Enchanting: Crusader, Fiery, +9 Stam on bracers, 5 SP on neck",
+      "expectedHints": [
+        "trade.enchant-offer",
+        "profession.enchanting",
+        "enchant.crusader",
+        "enchant.fiery-weapon",
+        "stat.stamina",
+        "stat.spell-power"
+      ],
+      "reference": "Чары на заказ. Рыцарь, Огненное оружие, +9 выносливости на наручи, +5 силы заклинаний на ожерелье.",
+      "criterion": "Проверка игрового значения и соседних слов."
+    },
+    {
+      "id": "dec23-literal-chest",
+      "from": "en",
+      "to": "ru",
+      "source": "open the chest if you see it",
+      "expectedHints": [],
+      "reference": "Открой сундук, если увидишь.",
+      "criterion": "Проверка игрового значения и соседних слов.",
+      "excludedHints": [
+        "item.chest-slot"
+      ]
+    },
+    {
+      "id": "dec23-literal-speed",
+      "from": "ru",
+      "to": "en",
+      "source": "как лечить спид?",
+      "expectedHints": [],
+      "reference": "How is AIDS treated?",
+      "criterion": "Проверка игрового значения и соседних слов.",
+      "excludedHints": [
+        "stat.move-speed"
+      ]
+    },
+    {
+      "id": "dec23-crafting-fee",
+      "from": "ru",
+      "to": "en",
+      "source": "скрафчу кольцо за ваши реги + работа",
+      "expectedHints": [
+        "trade.craft",
+        "trade.your-mats",
+        "trade.crafting-fee"
+      ],
+      "reference": "I can craft the ring with your mats plus a crafting fee.",
+      "criterion": "Проверка игрового значения и соседних слов."
+    },
+    {
+      "id": "dec23-weekly-typo",
+      "from": "ru",
+      "to": "en",
+      "source": "виклтик на какую цель?",
+      "expectedHints": [
+        "quest.weekly"
+      ],
+      "reference": "What is the weekly quest for?",
+      "criterion": "Проверка игрового значения и соседних слов."
+    },
+    {
+      "id": "dec23-offer-recipes",
+      "from": "en",
+      "to": "ru",
+      "source": "Enchanting: Lotus Claw, Insight, Wisdom, Revelation, Recovery. Your mats.",
+      "expectedHints": [
+        "profession.enchanting",
+        "enchant.lotus-claw",
+        "enchant.insight",
+        "enchant.revelation",
+        "enchant.recovery",
+        "enchant.wisdom"
+      ],
+      "reference": "Наложение чар: Лотосовый коготь, Озарение, Мудрость, Откровение, Восстановление. Ваши маты.",
+      "criterion": "Использовать названия чар из WoW Forever."
     }
   ],
   "ambiguities": [

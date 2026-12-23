@@ -53,7 +53,7 @@ var tests = new (string Name, Func<Task> Run)[]
     ("Translation queue preemption, bounded background work, cancellation and cache", TestTranslationQueueAsync),
     ("Ollama request and format preservation over simulated HTTP", TestTranslationAsync),
     ("Short level achievements and literal hashtags", TestLevelAchievementAsync),
-    ("Enchant price lists preserve stats and amounts", TestEnchantPricesAsync),
+    ("Enchant lists preserve stats and amounts", TestEnchantListsAsync),
     ("Multilingual glossary, custom terms and cache revision", TestGlossaryAsync),
     ("Glossary packs, contextual hints and outgoing voice", TestGlossaryPacksAsync),
     ("Automatic source language and preserving chat in the target language", TestLanguageSelectionAsync),
@@ -516,10 +516,12 @@ static async Task TestLevelAchievementAsync()
     Require(await Translate("Проверь метку #59") == "Check tag #59", "Keep a numeric hashtag from the source");
 }
 
-static async Task TestEnchantPricesAsync()
+static async Task TestEnchantListsAsync()
 {
     const string source = "чарки перчатки+4ловкости (2,5г) нагрудник+8выносливости (3г)";
     const string expected = "Gloves +4 agility (2.5g); chest +8 stamina (3g).";
+    const string compactOffer = "Инчант275: 33спд на запы, +24бх";
+    const string expectedOffer = "Enchanting 275: 33 spell power on bracers, +24 healing power.";
     var requests = 0;
     var alwaysWrong = false;
     using var http = new HttpClient(new TestHttp(async (request, token) =>
@@ -528,11 +530,25 @@ static async Task TestEnchantPricesAsync()
             return Response(new { capabilities = new[] { "completion" } });
         var body = await request.Content!.ReadFromJsonAsync<JsonElement>(cancellationToken: token);
         var messages = body.GetProperty("messages");
-        using var data = JsonDocument.Parse(messages[1].GetProperty("content").GetString()!);
-        Require(data.RootElement.GetProperty("text").GetString() ==
+        var content = messages[1].GetProperty("content").GetString()!;
+        using var data = JsonDocument.Parse(content);
+        var text = data.RootElement.GetProperty("text").GetString();
+        if (text == "чары (навык 285) на оружие")
+            return Response(new { done = true, message = new { content =
+                """{"alreadyInTargetLanguage":false,"translation":"285 Enchanting, offering weapon enchants."}""" } });
+        var reference = data.RootElement.GetProperty("referenceData");
+        Require(reference.GetProperty("examples").GetArrayLength() == 0,
+            "The model must not copy amounts from reference examples");
+        if (text == "Инчант 275: 33 RLGLOSS0END на запы, +24 RLGLOSS1END")
+        {
+            Require(content.Contains("+24") && reference.GetProperty("terms").EnumerateArray()
+                .Any(term => term.GetString() == "RLGLOSS1END stands for healing power"),
+                "Send a literal plus and protect the stat name in a compact enchant list");
+            return Response(new { done = true, message = new { content =
+                """{"alreadyInTargetLanguage":false,"translation":"Enchanting 275: 33 RLGLOSS0END on bracers, +24 RLGLOSS1END (healing power)."}""" } });
+        }
+        Require(text ==
             "чарки перчатки +4 ловкости (2,5г); нагрудник +8 выносливости (3г)", "Separate compact stat and price groups");
-        Require(data.RootElement.GetProperty("referenceData").GetProperty("examples").GetArrayLength() == 0,
-            "The model must not copy prices from reference examples");
         requests++;
         if (requests == 2)
             Require(messages[0].GetProperty("content").GetString()!.Contains("4 / 2.5 / 8 / 3"),
@@ -542,6 +558,10 @@ static async Task TestEnchantPricesAsync()
             { alreadyInTargetLanguage = false, translation = translated }) } });
     }));
     var ollama = new OllamaTranslator(http);
+    Require(await ollama.TranslateAsync(compactOffer, "English", OllamaTranslator.RecommendedModel, default) == expectedOffer,
+        "Keep spell power and bonus healing as different stats");
+    Require(await ollama.TranslateAsync("чары 285 lvl на оружие", "English", OllamaTranslator.RecommendedModel, default) ==
+        "285 Enchanting, offering weapon enchants.", "Interpret the number in the heading as a profession skill");
     Require(await ollama.TranslateAsync(source, "English", OllamaTranslator.RecommendedModel, default) == expected &&
         requests == 2, "Retry bad amounts and accept equivalent decimal punctuation");
     alwaysWrong = true;
