@@ -6,40 +6,39 @@ namespace RuneLingo.Companion;
 internal sealed partial class MainWindow
 {
     private const string ModelSettingsFile = "active-model.json";
-    private static readonly bool Russian = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ru";
     private static readonly CatalogEntry[] Catalog =
     [
         new(OllamaTranslator.RecommendedModel, "Qwen3 4B Instruct",
-            T("По умолчанию. Подходит для общения в группе, торговли и перевода своих реплик.",
+            () => T("По умолчанию. Подходит для общения в группе, торговли и перевода своих реплик.",
                 "Default choice for party chat, trade, and translating your own messages."),
             2.5, 3.2, 3.2),
         new("qwen3:0.6b", "Qwen3 0.6B",
-            T("Для слабых ПК. Поможет уловить общий смысл, но иногда теряет детали и игровой сленг.",
+            () => T("Для слабых ПК. Поможет уловить общий смысл, но иногда теряет детали и игровой сленг.",
                 "For low-spec PCs. Gets the gist across, but may miss details and game slang."),
             0.52, 0.93, 0.93),
         new(OllamaModelName.HyMtSmall, "Tencent Hy-MT3 1.8B",
-            T("Лёгкая модель для частых реплик. Подойдёт, если хочется переводить чат на лету и оставить игре больше памяти.",
+            () => T("Лёгкая модель для частых реплик. Подойдёт, если хочется переводить чат на лету и оставить игре больше памяти.",
                 "A lightweight translator for busy chats and PCs that need more memory for the game."),
             1.35, 1.6, 2.8),
         new("qwen3.5:4b-q4_K_M", "Qwen3.5 4B",
-            T("Вариант для сленга и реплик вперемешку на разных языках. Потребляет больше памяти, чем модель по умолчанию.",
+            () => T("Вариант для сленга и реплик вперемешку на разных языках. Потребляет больше памяти, чем модель по умолчанию.",
                 "An option for slang and mixed-language chat. Uses more memory than the default."),
             3.4, 3.5, 5.5),
         new(OllamaModelName.TranslateGemma, "Google TranslateGemma 4B",
-            T("Для обычных фраз, например чтобы спросить дорогу или написать ответ. Сокращения из игры может переводить буквально.",
+            () => T("Для обычных фраз, например чтобы спросить дорогу или написать ответ. Сокращения из игры может переводить буквально.",
                 "For everyday phrases like asking directions or writing a reply. May take game abbreviations literally."),
             3.3, 3.5, 5),
         new(OllamaModelName.HyMtLarge, "Tencent Hy-MT3 7B",
-            T("Если есть запас видеопамяти. Можно попробовать для длинных реплик и фраз, смысл которых легко потерять.",
+            () => T("Если есть запас видеопамяти. Можно попробовать для длинных реплик и фраз, смысл которых легко потерять.",
                 "Worth trying for longer or ambiguous messages when there is plenty of video memory to spare."),
             5.15, 5.4, 7.2)
     ];
 
     private readonly CompanionComboBox models = Combo();
     private readonly Label modelStatus = Caption("");
-    private readonly Button reloadButton = Action(T("Обновить список", "Refresh list"));
-    private readonly Button customModelButton = Action(T("Другая модель…", "Other model…"));
-    private readonly Button cancelDownloadButton = Action(T("Отменить загрузку", "Cancel download"));
+    private readonly Button reloadButton = Action("");
+    private readonly Button customModelButton = Action("");
+    private readonly Button cancelDownloadButton = Action("");
     private readonly List<(CatalogEntry Entry, Button Button, Label State)> catalogActions = [];
     private string? preferredModelName = LocalSettings.Load<string>(ModelSettingsFile);
     private CancellationTokenSource? downloadRequest;
@@ -49,8 +48,15 @@ internal sealed partial class MainWindow
     private Panel BuildModels()
     {
         models.Dock = DockStyle.Fill;
-        models.EmptyText = T("Нет установленной модели", "No installed model");
-        models.AccessibleName = T("Активная модель", "Active model");
+        BindLanguage(() =>
+        {
+            models.EmptyText = T("Нет установленной модели", "No installed model");
+            models.AccessibleName = T("Активная модель", "Active model");
+            models.Invalidate();
+        });
+        BindText(reloadButton, "Обновить список", "Refresh list");
+        BindText(customModelButton, "Другая модель…", "Other model…");
+        BindText(cancelDownloadButton, "Отменить загрузку", "Cancel download");
         models.SelectedIndexChanged += (_, _) =>
         {
             if (!refreshing) UpdateControls();
@@ -82,6 +88,7 @@ internal sealed partial class MainWindow
         modelStatus.TextChanged += (_, _) => status.Visible = modelStatus.Text.Length > 0;
         status.SizeChanged += (_, _) => ResizeStatusText();
         cancelDownloadButton.VisibleChanged += (_, _) => ResizeStatusText();
+        cancelDownloadButton.TextChanged += (_, _) => ResizeStatusText();
         void ResizeStatusText()
         {
             var buttonWidth = cancelDownloadButton.Visible
@@ -91,10 +98,10 @@ internal sealed partial class MainWindow
 
         var catalog = BuildCatalog();
         return Page(
-            (Section((SectionTitle(T("Активная модель", "Active model")), null), (picker, null), (status, null)), null),
-            (SectionTitle(T("Каталог моделей", "Model catalog")), null),
-            (StatusLine(Caption(T("Оценка видеопамяти относится к переводу. Оставьте запас для WoW.",
-                "The memory estimates cover translation. Leave room for WoW."))), null),
+            (Section((BindText(SectionTitle(""), "Активная модель", "Active model"), null), (picker, null), (status, null)), null),
+            (BindText(SectionTitle(""), "Каталог моделей", "Model catalog"), null),
+            (StatusLine(BindText(Caption(""), "Оценка видеопамяти относится к переводу. Оставьте запас для WoW.",
+                "The memory estimates cover translation. Leave room for WoW.")), null),
             (catalog, 100));
     }
 
@@ -118,9 +125,9 @@ internal sealed partial class MainWindow
             var title = SectionTitle(entry.Title);
             title.Anchor = AnchorStyles.Left;
             title.Margin = new Padding(0, 0, 0, 3);
-            var button = Action(T("Скачать", "Download"), OllamaModelName.Matches(entry.Name, OllamaTranslator.RecommendedModel));
+            var button = BindText(Action("", OllamaModelName.Matches(entry.Name, OllamaTranslator.RecommendedModel)), "Скачать", "Download");
             button.Margin = Padding.Empty;
-            button.AccessibleName = T($"Скачать {entry.Title}", $"Download {entry.Title}");
+            BindLanguage(() => button.AccessibleName = FormatText($"Скачать {entry.Title}", $"Download {entry.Title}"));
             button.Click += async (_, _) => await DownloadModelAsync(entry.Name, entry.Title);
             var state = Caption("");
             state.Margin = new Padding(3, 10, 3, 9);
@@ -130,8 +137,8 @@ internal sealed partial class MainWindow
             actions.Margin = Padding.Empty;
             actions.WrapContents = false;
             catalogActions.Add((entry, button, state));
-            var description = Caption(entry.Description);
-            var footprint = Caption(entry.Footprint);
+            var description = BindText(Caption(""), entry.Description);
+            var footprint = BindText(Caption(""), () => entry.Footprint);
             footprint.Margin = new Padding(3, 5, 3, 1);
             card.Controls.Add(title, 0, 0);
             card.Controls.Add(actions, 1, 0);
@@ -194,20 +201,20 @@ internal sealed partial class MainWindow
             }
             finally { models.EndUpdate(); }
             modelsReady = true;
-            modelStatus.Text = downloadedName is not null
+            SetStatus(modelStatus, downloadedName is not null
                 ? (InstalledModel(downloadedName) is not null
-                    ? T($"Готово: {downloadedTitle}. Модель доступна в списке выше.",
+                    ? () => FormatText($"Готово: {downloadedTitle}. Модель доступна в списке выше.",
                         $"Ready: {downloadedTitle}. The model is available in the list above.")
-                    : T("Загрузка завершена. Обновите список, чтобы найти модель.",
+                    : () => T("Загрузка завершена. Обновите список, чтобы найти модель.",
                         "Download complete. Refresh the list to find the model."))
                 : installed.Length == 0
-                    ? T("Ollama подключена. Скачайте модель из каталога.", "Ollama is connected. Download a model from the catalog.")
-                    : "";
+                    ? () => T("Ollama подключена. Скачайте модель из каталога.", "Ollama is connected. Download a model from the catalog.")
+                    : null);
         }
         catch (Exception error) when (IsServiceError(error))
         {
             if (closed) return;
-            modelStatus.Text = T("Запустите Ollama и обновите список моделей.", "Start Ollama and refresh the model list.");
+            SetStatus(modelStatus, () => T("Запустите Ollama и обновите список моделей.", "Start Ollama and refresh the model list."));
         }
         finally
         {
@@ -224,10 +231,10 @@ internal sealed partial class MainWindow
         if (!modelsReady || models.SelectedItem is not ModelOption selection)
             return;
         preferredModelName = selection.Model.Name;
-        modelStatus.Text = LocalSettings.TrySave(ModelSettingsFile, preferredModelName)
-            ? T($"{selection.DisplayName} выбрана для перевода.", $"{selection.DisplayName} selected for translation.")
-            : T("Модель выбрана на этот сеанс. Сохранить выбор не удалось.",
-                "Model selected for this session. The selection could not be saved.");
+        SetStatus(modelStatus, LocalSettings.TrySave(ModelSettingsFile, preferredModelName)
+            ? () => FormatText($"{selection.DisplayName} выбрана для перевода.", $"{selection.DisplayName} selected for translation.")
+            : () => T("Модель выбрана на этот сеанс. Сохранить выбор не удалось.",
+                "Model selected for this session. The selection could not be saved."));
     }
 
     private async Task ChooseCustomModelAsync()
@@ -284,7 +291,7 @@ internal sealed partial class MainWindow
 
         using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         downloadRequest = request;
-        modelStatus.Text = T($"Подготовка загрузки {title}…", $"Preparing {title}…");
+        SetStatus(modelStatus, () => FormatText($"Подготовка загрузки {title}…", $"Preparing {title}…"));
         UpdateControls();
         try
         {
@@ -292,10 +299,10 @@ internal sealed partial class MainWindow
             {
                 if (closed || downloadRequest != request || request.IsCancellationRequested || refreshing)
                     return;
-                modelStatus.Text = update.Total > 0
-                    ? T($"{title} · загрузка файла {Math.Clamp((double)update.Completed / update.Total, 0, 1):P0}",
+                SetStatus(modelStatus, update.Total > 0
+                    ? () => FormatText($"{title} · загрузка файла {Math.Clamp((double)update.Completed / update.Total, 0, 1):P0}",
                         $"{title} · downloading file {Math.Clamp((double)update.Completed / update.Total, 0, 1):P0}")
-                    : T($"{title} · загрузка и проверка…", $"{title} · downloading and verifying…");
+                    : () => FormatText($"{title} · загрузка и проверка…", $"{title} · downloading and verifying…"));
             });
             await ollama.DownloadAsync(name, progress, request.Token);
             await RefreshModelsAsync(name, title);
@@ -303,14 +310,14 @@ internal sealed partial class MainWindow
         catch (Exception error) when (IsServiceError(error))
         {
             if (closed) return;
-            modelStatus.Text = error switch
+            SetStatus(modelStatus, error switch
             {
-                _ when request.IsCancellationRequested => T("Загрузка отменена.", "Download canceled."),
+                _ when request.IsCancellationRequested => () => T("Загрузка отменена.", "Download canceled."),
                 HttpRequestException { StatusCode: HttpStatusCode.NotFound } =>
-                    T("Модель не найдена. Проверьте имя и тег.", "Model not found. Check the name and tag."),
-                _ => T("Загрузка не завершилась. Проверьте версию Ollama, сеть и свободное место.",
+                    () => T("Модель не найдена. Проверьте имя и тег.", "Model not found. Check the name and tag."),
+                _ => () => T("Загрузка не завершилась. Проверьте версию Ollama, сеть и свободное место.",
                     "Download failed. Check the Ollama version, the network, and free disk space.")
-            };
+            });
         }
         finally
         {
@@ -339,14 +346,14 @@ internal sealed partial class MainWindow
         }
     }
 
-    private sealed record CatalogEntry(string Name, string Title, string Description, double Disk, double VramMin, double VramMax)
+    private sealed record CatalogEntry(string Name, string Title, Func<string> Description, double Disk, double VramMin, double VramMax)
     {
         public string Footprint
         {
             get
             {
                 var vram = VramMin == VramMax ? $"{VramMin:0.##}" : $"{VramMin:0.##}–{VramMax:0.##}";
-                return T($"На диске ≈ {Disk:0.##} ГБ   ·   Видеопамять ≈ {vram} ГБ",
+                return FormatText($"На диске ≈ {Disk:0.##} ГБ   ·   Видеопамять ≈ {vram} ГБ",
                     $"On disk ≈ {Disk:0.##} GB   ·   Video memory ≈ {vram} GB");
             }
         }

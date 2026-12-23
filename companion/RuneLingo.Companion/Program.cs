@@ -1,4 +1,3 @@
-using System.Globalization;
 using RuneLingo.Core;
 
 namespace RuneLingo.Companion;
@@ -8,8 +7,7 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
-        if (Installation.IsInstalled && Installation.Read("Language") is ("ru" or "en") and var language)
-            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(language == "ru" ? "ru-RU" : "en-US");
+        InterfaceLanguage.Initialize(Installation.IsInstalled ? Installation.Read("Language") : null);
         ApplicationConfiguration.Initialize();
         ApplyColorMode();
         using var client = OllamaTranslator.CreateLocalClient();

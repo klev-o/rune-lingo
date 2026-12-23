@@ -8,25 +8,26 @@ internal sealed partial class MainWindow
     private readonly Label pageHint = Caption("");
     private readonly Label engineStatus = new() { Dock = DockStyle.Fill, AutoEllipsis = true, ForeColor = Theme.Muted };
     private readonly Panel engineDot = new() { Size = new Size(12, 14), ForeColor = Theme.Inactive, Margin = new Padding(0, 3, 5, 0) };
-    private readonly CompanionButton translateNav = MenuButton(T("Исходящие", "Outgoing"), NavigationIcon.Outgoing);
-    private readonly CompanionButton captureNav = MenuButton(T("Входящие", "Capture"), NavigationIcon.Capture);
-    private readonly CompanionButton gameNav = MenuButton(T("Чат в WoW", "In-game chat"), NavigationIcon.Game);
-    private readonly CompanionButton modelsNav = MenuButton(T("Модели", "Models"), NavigationIcon.Models);
-    private readonly CompanionButton glossaryNav = MenuButton(T("Словарь", "Glossary"), NavigationIcon.Glossary);
-    private readonly CompanionButton settingsNav = MenuButton(T("Настройки", "Settings"), NavigationIcon.Settings);
+    private readonly CompanionButton translateNav = MenuButton(NavigationIcon.Outgoing);
+    private readonly CompanionButton captureNav = MenuButton(NavigationIcon.Capture);
+    private readonly CompanionButton gameNav = MenuButton(NavigationIcon.Game);
+    private readonly CompanionButton modelsNav = MenuButton(NavigationIcon.Models);
+    private readonly CompanionButton glossaryNav = MenuButton(NavigationIcon.Glossary);
+    private readonly CompanionButton settingsNav = MenuButton(NavigationIcon.Settings);
     private Destination[] destinations = [];
+    private Destination? currentDestination;
 
     private Control BuildShell()
     {
         destinations =
         [
-            new(translateNav, translationView, T("Исходящие", "Outgoing"),
-                T("Подготовьте перевод и вставьте его в чат WoW.", "Translate a draft and paste it into WoW chat.")),
-            new(captureNav, captureView, T("Входящий чат", "Chat capture"), ""),
-            new(gameNav, gameView, T("Чат в WoW", "In-game chat"), ""),
-            new(modelsNav, modelView, T("Модели", "Models"), ""),
-            new(glossaryNav, glossaryView, T("Игровой словарь", "Game glossary"), ""),
-            new(settingsNav, settingsView, T("Настройки", "Settings"), "")
+            new(BindText(translateNav, "Исходящие", "Outgoing"), translationView, () => translateNav.Text,
+                () => T("Подготовьте перевод и вставьте его в чат WoW.", "Translate a draft and paste it into WoW chat.")),
+            new(BindText(captureNav, "Входящие", "Capture"), captureView, () => T("Входящий чат", "Chat capture")),
+            new(BindText(gameNav, "Чат в WoW", "In-game chat"), gameView, () => gameNav.Text),
+            new(BindText(modelsNav, "Модели", "Models"), modelView, () => modelsNav.Text),
+            new(BindText(glossaryNav, "Словарь", "Glossary"), glossaryView, () => T("Игровой словарь", "Game glossary")),
+            new(BindText(settingsNav, "Настройки", "Settings"), settingsView, () => settingsNav.Text)
         ];
         views.Margin = Padding.Empty;
         var navigation = BuildSidebar();
@@ -82,7 +83,7 @@ internal sealed partial class MainWindow
         engine.Margin = Padding.Empty;
         engine.Height = 62;
         engine.BackColor = Theme.Panel;
-        engineStatus.AccessibleName = T("Состояние Ollama", "Ollama status");
+        BindLanguage(() => engineStatus.AccessibleName = T("Состояние Ollama", "Ollama status"));
         engineStatus.TextChanged += (_, _) => engineStatus.AccessibleDescription = engineStatus.Text;
 
         var rows = new List<(Control, float?)> { (brand, null) };
@@ -102,7 +103,7 @@ internal sealed partial class MainWindow
 
     private void ShowView(Panel target)
     {
-        var destination = destinations.First(page => ReferenceEquals(page.Content, target));
+        currentDestination = destinations.First(page => ReferenceEquals(page.Content, target));
         views.SuspendLayout();
         foreach (var page in destinations)
         {
@@ -110,38 +111,40 @@ internal sealed partial class MainWindow
             page.Button.SetCurrent(ReferenceEquals(page.Content, target));
         }
         target.BringToFront();
-        pageHeading.Text = destination.Title;
-        pageHint.Text = destination.Hint;
-        pageHint.Visible = destination.Hint.Length != 0;
+        pageHeading.Text = currentDestination.Title();
+        pageHint.Text = currentDestination.Hint?.Invoke() ?? "";
+        pageHint.Visible = pageHint.Text.Length != 0;
         views.ResumeLayout();
     }
 
     private Panel BuildGamePage()
     {
-        var chatFont = Action(T("Шрифт чата…", "Chat font…"));
+        var chatFont = BindText(Action(""), "Шрифт чата…", "Chat font…");
+        BindText(placeOverlay, "Разместить", "Position");
+        BindText(draftShortcut, "Открывать черновик из WoW по Ctrl+Alt+T", "Open the draft from WoW with Ctrl+Alt+T");
         chatFont.Click += (_, _) => EditOverlayFont();
         overlayButton.Click += (_, _) => ToggleOverlay();
         placeOverlay.Click += (_, _) => EditOverlayPlacement();
-        var relayHint = Caption(T("С Pixel Relay выберите RuneLingo → Открыть чат в игре, чтобы разместить окно.",
-            "With Pixel Relay, choose RuneLingo → Open chat in WoW to position the window."));
+        var relayHint = BindText(Caption(""), "С Pixel Relay выберите RuneLingo → Открыть чат в игре, чтобы разместить окно.",
+            "With Pixel Relay, choose RuneLingo → Open chat in WoW to position the window.");
         return Page(
-            (Section((SectionTitle(T("Окно перевода", "Translation window")), null),
+            (Section((BindText(SectionTitle(""), "Окно перевода", "Translation window"), null),
                 (StatusLine(relayHint), null),
                 (Row(overlayButton, placeOverlay, chatFont), null),
                 (StatusLine(overlayStatus), null)), null),
-            (Section((SectionTitle(T("Черновик из игры", "Draft from WoW")), null), (draftShortcut, null)), null),
+            (Section((BindText(SectionTitle(""), "Черновик из игры", "Draft from WoW"), null), (draftShortcut, null)), null),
             (new Panel(), 100));
     }
 
     private Control BuildHistory()
     {
-        messages.AccessibleName = T("Полученные сообщения", "Captured messages");
+        BindLanguage(() => messages.AccessibleName = T("Полученные сообщения", "Captured messages"));
         var host = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Background, Margin = new Padding(0, 2, 0, 8) };
         var empty = new Label
         {
-            Text = T("Сообщения появятся здесь после запуска захвата.", "Messages appear here after you start capture."),
             TextAlign = ContentAlignment.MiddleCenter, ForeColor = Theme.Muted, Dock = DockStyle.Fill
         };
+        BindText(empty, "Сообщения появятся здесь после запуска захвата.", "Messages appear here after you start capture.");
         host.Controls.Add(messages);
         host.Controls.Add(empty);
         empty.BringToFront();
@@ -157,7 +160,7 @@ internal sealed partial class MainWindow
         }
     }
 
-    private static CompanionButton MenuButton(string text, NavigationIcon icon) => new(text, icon: icon)
+    private static CompanionButton MenuButton(NavigationIcon icon) => new("", icon: icon)
     {
         Dock = DockStyle.Top,
         Margin = new Padding(0, 0, 0, 5)
@@ -168,11 +171,20 @@ internal sealed partial class MainWindow
         Text = text, AutoSize = true, ForeColor = Theme.Foreground, Font = sectionFont, Margin = new Padding(0, 0, 0, 7)
     };
 
-    private static Label InlineCaption(string text) => new()
+    private Label InlineCaption(string ru, string en)
     {
-        Text = text, AutoSize = false, Height = 33, Width = TextRenderer.MeasureText(text, SystemFonts.MessageBoxFont).Width + 18,
-        ForeColor = Theme.Muted, TextAlign = ContentAlignment.MiddleLeft, Margin = new Padding(0, 0, 8, 0)
-    };
+        var label = new Label
+        {
+            AutoSize = false, Height = 33, ForeColor = Theme.Muted,
+            TextAlign = ContentAlignment.MiddleLeft, Margin = new Padding(0, 0, 8, 0)
+        };
+        BindLanguage(() =>
+        {
+            label.Text = T(ru, en);
+            label.Width = TextRenderer.MeasureText(label.Text, SystemFonts.MessageBoxFont).Width + label.LogicalToDeviceUnits(18);
+        });
+        return label;
+    }
 
     private static Control EditorSurface(TextBox editor)
     {
@@ -207,9 +219,13 @@ internal sealed partial class MainWindow
         return field;
     }
 
-    private static TableLayoutPanel LabeledField(string text, Control input)
+    private TableLayoutPanel LocalizedField(string ru, string en, Control input) =>
+        LabeledField(BindText(Caption(""), ru, en), input);
+
+    private static TableLayoutPanel LabeledField(string text, Control input) => LabeledField(Caption(text), input);
+
+    private static TableLayoutPanel LabeledField(Label label, Control input)
     {
-        var label = Caption(text);
         label.Margin = new Padding(0, 0, 0, 5);
         input.Dock = DockStyle.Fill;
         var result = Stack(Padding.Empty, (label, null), (input, null));
@@ -275,5 +291,5 @@ internal sealed partial class MainWindow
         return layout;
     }
 
-    private sealed record Destination(CompanionButton Button, Panel Content, string Title, string Hint);
+    private sealed record Destination(CompanionButton Button, Panel Content, Func<string> Title, Func<string>? Hint = null);
 }

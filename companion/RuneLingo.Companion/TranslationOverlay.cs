@@ -55,6 +55,7 @@ internal sealed class TranslationOverlay : Form
     }
 
     public void SetMessages(ChatOverlayLine[] lines, int hiddenLines) => chat.SetMessages(lines, hiddenLines);
+    public void SetEmptyText(string text) => chat.SetEmptyText(text);
     public bool ScrollWheel(OverlayScrollCursor cursor, int notches, int rowCount, Func<int, ChatOverlayLine> lineAt) =>
         chat.ScrollWheel(cursor, notches, rowCount, lineAt);
     public void SetChatFont(int pixels, bool bold, string? family) => chat.SetChatFont(pixels, bold, family);
@@ -243,7 +244,7 @@ internal sealed class ChatOverlayView : Control
     private const float ArialNarrowSizeScale = 1.04f;
     private const float ArialNarrowWidthScale = 1.035f;
     private ChatOverlayLine[] lines = [];
-    private readonly string emptyText;
+    private string emptyText;
     private readonly Dictionary<ChatOverlayLine, RowLayout> rowLayouts = new();
     private string? draftPreview;
     private Font? chatFont;
@@ -271,6 +272,12 @@ internal sealed class ChatOverlayView : Control
         lines = messages;
         this.hiddenLines = hiddenLines;
         rowLayouts.Clear();
+        Repaint();
+    }
+
+    public void SetEmptyText(string text)
+    {
+        emptyText = text;
         Repaint();
     }
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## Companion 0.15.0
+
+- Adds a choice of 12 interface languages in Settings, using the same language list as chat translation.
+- Applies the language immediately to menus, settings, the tray, and status messages while keeping the current draft and capture session.
+
 ## Add-on 0.8.4
 
 - Shows when WoW restricts access to chat and pauses Pixel Relay.

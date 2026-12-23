@@ -15,17 +15,17 @@ internal sealed partial class MainWindow
     private void ConfigureGlossaryPackages(Control anchor)
     {
         var menu = glossaryPackagesMenu;
-        menu.Items.Add(T("Импорт из JSON…", "Import JSON…"), null, async (_, _) => await ImportGlossaryAsync());
-        var manage = menu.Items.Add(T("Управление пакетами…", "Manage packs…"), null, (_, _) => ManageGlossaryPacks());
-        var share = menu.Items.Add(T("Поделиться личными правками…", "Share personal entries…"), null,
+        AddMenuItem(menu, "Импорт из JSON…", "Import JSON…", async (_, _) => await ImportGlossaryAsync());
+        var manage = AddMenuItem(menu, "Управление пакетами…", "Manage packs…", (_, _) => ManageGlossaryPacks());
+        var share = AddMenuItem(menu, "Поделиться личными правками…", "Share personal entries…",
             async (_, _) => await ExportGlossaryAsync(false));
-        var shareSelected = menu.Items.Add(T("Поделиться выбранной записью…", "Share selected entry…"), null,
+        var shareSelected = AddMenuItem(menu, "Поделиться выбранной записью…", "Share selected entry…",
             async (_, _) =>
             {
                 if (SelectedGlossaryEntry() is { } selected)
                     await ExportGlossaryAsync(false, selected);
             });
-        menu.Items.Add(T("Резервная копия словаря…", "Back up glossary…"), null, async (_, _) => await ExportGlossaryAsync(true));
+        AddMenuItem(menu, "Резервная копия словаря…", "Back up glossary…", async (_, _) => await ExportGlossaryAsync(true));
         menu.Opening += (_, eventArgs) =>
         {
             eventArgs.Cancel = glossaryFileBusy;
@@ -52,10 +52,8 @@ internal sealed partial class MainWindow
                 return;
             if (file.Backup is { } backup)
             {
-                var description = T($"Пакетов: {backup.Packs.Length}. Личных записей: {backup.Personal.Length}.\n\n" +
-                    "Восстановление заменит текущие подключённые пакеты и личные правки.",
-                    $"Packs: {backup.Packs.Length}. Personal entries: {backup.Personal.Length}.\n\n" +
-                    "Restoring replaces the current imported packs and personal edits.");
+                var description = FormatText($"Пакетов: {backup.Packs.Length}. Личных записей: {backup.Personal.Length}.\n\nВосстановление заменит текущие подключённые пакеты и личные правки.",
+                    $"Packs: {backup.Packs.Length}. Personal entries: {backup.Personal.Length}.\n\nRestoring replaces the current imported packs and personal edits.");
                 if (ConfirmGlossaryImport(description))
                     SaveGlossaryState(backup.Packs, backup.Personal.ToDictionary(entry => entry.Id, StringComparer.Ordinal));
                 return;
@@ -66,13 +64,13 @@ internal sealed partial class MainWindow
             var installed = current ?? (pack.PackId == GlossaryPack.BuiltIn.PackId ? GlossaryPack.BuiltIn : null);
             if (installed is not null && pack.Version <= installed.Version)
             {
-                glossaryStatus.Text = T($"Уже доступна версия {installed.Version} этого пакета.",
-                    $"Version {installed.Version} of this pack is already available.");
+                SetStatus(glossaryStatus, () => FormatText($"Уже доступна версия {installed.Version} этого пакета.",
+                    $"Version {installed.Version} of this pack is already available."));
                 return;
             }
             if (current is null && importedGlossaries.Length >= GlossaryPackLimit)
             {
-                glossaryStatus.Text = T("Сначала отключите один из пакетов.", "Remove one of the installed packs first.");
+                SetStatus(glossaryStatus, () => T("Сначала отключите один из пакетов.", "Remove one of the installed packs first."));
                 return;
             }
             var info = PreviewGlossaryPack(pack);
@@ -85,8 +83,8 @@ internal sealed partial class MainWindow
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
         {
             if (!closed)
-                glossaryStatus.Text = T("Не удалось импортировать JSON. Проверьте формат и версию пакета.",
-                    "Could not import JSON. Check the glossary format and version.");
+                SetStatus(glossaryStatus, () => T("Не удалось импортировать JSON. Проверьте формат и версию пакета.",
+                    "Could not import JSON. Check the glossary format and version."));
         }
         finally { glossaryFileBusy = false; }
     }
@@ -105,10 +103,9 @@ internal sealed partial class MainWindow
             (pair.Value.Aliases ?? []).Prepend(pair.Value.Preferred).Where(name => name.Length > 0).Any(name =>
                 names[(pair.Key, WowGlossary.Normalize(name).ToUpperInvariant())].Any(other => other != entry.Id))));
         var title = $"{pack.Title} · v{pack.Version}";
-        return T($"{title}\n\nЯзыки: {string.Join(", ", languages)}\nНовые записи: {newEntries}\n" +
-                 $"Записи с отличиями или совпадающими написаниями: {conflicts}\n\nЛичные правки имеют приоритет.",
-            $"{title}\n\nLanguages: {string.Join(", ", languages)}\nNew entries: {newEntries}\n" +
-                 $"Entries with differences or overlapping forms: {conflicts}\n\nPersonal edits take priority.");
+        var languageList = string.Join(", ", languages);
+        return FormatText($"{title}\n\nЯзыки: {languageList}\nНовые записи: {newEntries}\nЗаписи с отличиями или совпадающими написаниями: {conflicts}\n\nЛичные правки имеют приоритет.",
+            $"{title}\n\nLanguages: {languageList}\nNew entries: {newEntries}\nEntries with differences or overlapping forms: {conflicts}\n\nPersonal edits take priority.");
     }
 
     private bool ConfirmGlossaryImport(string description) => MessageBox.Show(this, description,
@@ -162,12 +159,12 @@ internal sealed partial class MainWindow
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
             }
             if (!closed)
-                glossaryStatus.Text = T("Словарь экспортирован.", "Glossary exported.");
+                SetStatus(glossaryStatus, () => T("Словарь экспортирован.", "Glossary exported."));
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
         {
             if (!closed)
-                glossaryStatus.Text = T("Не удалось экспортировать словарь.", "Could not export the glossary.");
+                SetStatus(glossaryStatus, () => T("Не удалось экспортировать словарь.", "Could not export the glossary."));
         }
         finally { glossaryFileBusy = false; }
     }
@@ -220,14 +217,14 @@ internal sealed partial class MainWindow
             if (list.SelectedIndex < 0)
                 return;
             var index = importedGlossaries.Length - 1 - list.SelectedIndex;
-            if (ConfirmGlossaryImport(T($"Отключить пакет «{importedGlossaries[index].Title}»?",
+            if (ConfirmGlossaryImport(FormatText($"Отключить пакет «{importedGlossaries[index].Title}»?",
                 $"Remove the pack “{importedGlossaries[index].Title}”?")) &&
                 SaveGlossaryState(importedGlossaries.Where((_, position) => position != index).ToArray(), glossaryOverrides))
                 Refresh();
         };
         Refresh();
         dialog.Controls.Add(Page(
-            (Caption(T($"Встроенный пакет v{GlossaryPack.BuiltIn.Version}. В списке выше — больший приоритет.",
+            (Caption(FormatText($"Встроенный пакет v{GlossaryPack.BuiltIn.Version}. В списке выше — больший приоритет.",
                 $"Built-in pack v{GlossaryPack.BuiltIn.Version}. Packs at the top take priority.")), null),
             (list, 100), (Row(priority, remove, close), null)));
         dialog.ShowDialog(this);
@@ -304,13 +301,13 @@ internal sealed partial class MainWindow
             packageGlossary = packages;
             ollama.Glossary = dictionary;
             RefreshGlossaryList(selectedId);
-            glossaryStatus.Text = T("Сохранено. Изменения действуют для новых переводов.", "Saved. Changes apply to new translations.");
+            SetStatus(glossaryStatus, () => T("Сохранено. Изменения действуют для новых переводов.", "Saved. Changes apply to new translations."));
             return true;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
         {
-            glossaryStatus.Text = T("Не удалось сохранить словарь. Проверьте содержимое пакета и место на диске.",
-                "Could not save the glossary. Check the pack contents and available disk space.");
+            SetStatus(glossaryStatus, () => T("Не удалось сохранить словарь. Проверьте содержимое пакета и место на диске.",
+                "Could not save the glossary. Check the pack contents and available disk space."));
             return false;
         }
     }

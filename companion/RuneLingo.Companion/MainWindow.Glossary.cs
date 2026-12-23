@@ -65,18 +65,20 @@ internal sealed partial class MainWindow
 
     private Panel BuildGlossary()
     {
-        var labels = Languages.Select(language => Russian ? language.RussianName : language.Name).ToArray();
-        glossarySource.Items.AddRange(labels);
-        glossaryTarget.Items.AddRange(labels);
-        glossarySource.SelectedIndex = 1;
-        glossaryTarget.SelectedIndex = 0;
-        glossarySource.AccessibleName = T("Язык выражения", "Expression language");
-        glossaryTarget.AccessibleName = T("Язык перевода", "Translation language");
-        glossarySearch.PlaceholderText = T("Найти сокращение или перевод", "Find an abbreviation or translation");
-        glossarySearch.AccessibleName = T("Поиск по словарю", "Search the glossary");
-        glossaryList.AccessibleName = T("Игровые выражения", "Game expressions");
-        glossaryList.Columns.Add(T("Как пишут в чате", "What players type"));
-        glossaryList.Columns.Add(T("Как переводить", "Preferred translation"));
+        BindOptions(glossarySource, ChatLanguageLabels, defaultIndex: 1);
+        BindOptions(glossaryTarget, ChatLanguageLabels, defaultIndex: 0);
+        var sourceHeader = glossaryList.Columns.Add("");
+        var targetHeader = glossaryList.Columns.Add("");
+        BindLanguage(() =>
+        {
+            glossarySource.AccessibleName = T("Язык выражения", "Expression language");
+            glossaryTarget.AccessibleName = T("Язык перевода", "Translation language");
+            glossarySearch.PlaceholderText = T("Найти сокращение или перевод", "Find an abbreviation or translation");
+            glossarySearch.AccessibleName = T("Поиск по словарю", "Search the glossary");
+            glossaryList.AccessibleName = T("Игровые выражения", "Game expressions");
+            sourceHeader.Text = T("Как пишут в чате", "What players type");
+            targetHeader.Text = T("Как переводить", "Preferred translation");
+        });
         glossaryList.ShowItemToolTips = true;
         glossaryList.OwnerDraw = true;
         glossaryList.DrawColumnHeader += (_, e) => DrawGlossaryCell(e.Graphics, e.Bounds, e.Header?.Text ?? "", Theme.Hover, Theme.Muted);
@@ -93,15 +95,15 @@ internal sealed partial class MainWindow
             glossaryList.Columns[0].Width = available / 2;
             glossaryList.Columns[1].Width = available - glossaryList.Columns[0].Width;
         };
-        var add = Action(T("Добавить…", "Add…"), true);
-        var edit = Action(T("Изменить…", "Edit…"));
-        var reset = Action(T("Восстановить", "Restore"));
-        var packages = Action(T("Пакеты…", "Packs…"));
-        var explanation = Action(T("Пояснение…", "Usage…"));
+        var add = BindText(Action("", true), "Добавить…", "Add…");
+        var edit = BindText(Action(""), "Изменить…", "Edit…");
+        var reset = BindText(Action(""), ResetCaption);
+        var packages = BindText(Action(""), "Пакеты…", "Packs…");
+        var explanation = BindText(Action(""), "Пояснение…", "Usage…");
         explanation.Enabled = false;
         edit.Enabled = reset.Enabled = false;
-        glossarySource.SelectedIndexChanged += (_, _) => RefreshGlossaryList();
-        glossaryTarget.SelectedIndexChanged += (_, _) => RefreshGlossaryList();
+        glossarySource.SelectedIndexChanged += (_, _) => RefreshForLanguageFilter();
+        glossaryTarget.SelectedIndexChanged += (_, _) => RefreshForLanguageFilter();
         glossarySearch.TextChanged += (_, _) => RefreshGlossaryList();
         glossaryList.SelectedIndexChanged += (_, _) =>
         {
@@ -109,10 +111,17 @@ internal sealed partial class MainWindow
             edit.Enabled = selection is not null;
             explanation.Enabled = selection is not null && glossarySource.SelectedIndex != glossaryTarget.SelectedIndex;
             reset.Enabled = selection is not null && glossaryOverrides.ContainsKey(selection.Id);
-            reset.Text = selection is not null && (WowGlossary.Default.Entries.Any(entry => entry.Id == selection.Id) ||
-                                                   importedGlossaries.Any(pack => pack.Entries.Any(entry => entry.Id == selection.Id)))
-                ? T("Восстановить", "Restore") : T("Удалить", "Remove");
+            reset.Text = ResetCaption();
         };
+        void RefreshForLanguageFilter()
+        {
+            if (!updatingLanguage) RefreshGlossaryList();
+        }
+
+        string ResetCaption() =>
+            SelectedGlossaryEntry() is not { } selection || WowGlossary.Default.Entries.Any(entry => entry.Id == selection.Id) ||
+            importedGlossaries.Any(pack => pack.Entries.Any(entry => entry.Id == selection.Id))
+                ? T("Восстановить", "Restore") : T("Удалить", "Remove");
         glossaryList.DoubleClick += (_, _) => edit.PerformClick();
         add.Click += (_, _) => EditGlossaryEntry(null);
         edit.Click += (_, _) =>
@@ -139,19 +148,19 @@ internal sealed partial class MainWindow
         };
         RefreshGlossaryList();
         if (glossaryStartupWarning)
-            glossaryStatus.Text = T("Сохранённые пакеты не прочитаны. Загружен доступный словарь.",
-                "Saved packs could not be read. The available glossary is loaded.");
+            SetStatus(glossaryStatus, () => T("Сохранённые пакеты не прочитаны. Загружен доступный словарь.",
+                "Saved packs could not be read. The available glossary is loaded."));
 
         var filters = new TableLayoutPanel { ColumnCount = 3, AutoSize = true, Dock = DockStyle.Fill, Margin = Padding.Empty };
         filters.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 28));
         filters.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 28));
         filters.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 44));
-        var from = LabeledField(T("Язык выражения", "Expression language"), glossarySource);
-        var to = LabeledField(T("Перевод на", "Translate to"), glossaryTarget);
+        var from = LocalizedField("Язык выражения", "Expression language", glossarySource);
+        var to = LocalizedField("Перевод на", "Translate to", glossaryTarget);
         from.Margin = to.Margin = new Padding(0, 0, 12, 0);
         filters.Controls.Add(from, 0, 0);
         filters.Controls.Add(to, 1, 0);
-        filters.Controls.Add(LabeledField(T("Поиск", "Search"), TextField(glossarySearch)), 2, 0);
+        filters.Controls.Add(LocalizedField("Поиск", "Search", TextField(glossarySearch)), 2, 0);
         var list = Section((glossaryList, 100), (Row(add, edit, reset), null),
             (Row(packages, explanation), null), (StatusLine(glossaryStatus), null));
         return Page((Section((filters, null)), null), (list, 100));
@@ -202,7 +211,8 @@ internal sealed partial class MainWindow
             }
         }
         finally { glossaryList.EndUpdate(); }
-        glossaryStatus.Text = glossaryList.Items.Count == 0 ? T("Нет выражений для этого поиска.", "No matching expressions.") : "";
+        SetStatus(glossaryStatus, glossaryList.Items.Count == 0
+            ? () => T("Нет выражений для этого поиска.", "No matching expressions.") : null);
     }
 
     private void EditGlossaryEntry(GlossaryEntry? entry)
@@ -237,7 +247,7 @@ internal sealed partial class MainWindow
         {
             var tag = TranslationLanguages.TagFor(language.Name)!;
             var form = entry?.Forms.GetValueOrDefault(tag);
-            columns.Rows.Add(Russian ? language.RussianName : language.Name, form is null ? "" : string.Join("; ", form.Aliases),
+            columns.Rows.Add(T(language.RussianName, language.Name), form is null ? "" : string.Join("; ", form.Aliases),
                 form?.Translation ?? "");
         }
 
@@ -293,7 +303,7 @@ internal sealed partial class MainWindow
                     StringComparer.OrdinalIgnoreCase);
                 if (added.Intersect(duplicates, StringComparer.OrdinalIgnoreCase).FirstOrDefault() is { } duplicate)
                 {
-                    error.Text = T($"«{duplicate}» уже есть для этого языка. Измени существующее выражение.",
+                    error.Text = FormatText($"«{duplicate}» уже есть для этого языка. Измени существующее выражение.",
                         $"“{duplicate}” already exists for this language. Edit the existing expression.");
                     return;
                 }

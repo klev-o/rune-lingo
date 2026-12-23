@@ -45,11 +45,11 @@ internal sealed class CompanionButton : Button
 
     public void SetCurrent(bool selected)
     {
+        AccessibleDescription = selected
+            ? InterfaceLanguage.Text("Текущий раздел", "Current page")
+            : null;
         if (current == selected) return;
         current = selected;
-        AccessibleDescription = selected
-            ? (System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ru" ? "Текущий раздел" : "Current page")
-            : null;
         Invalidate();
     }
 

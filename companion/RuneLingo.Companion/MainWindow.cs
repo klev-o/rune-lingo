@@ -34,11 +34,10 @@ internal sealed partial class MainWindow : Form
     private readonly ComboBox languages = Combo();
     private readonly ComboBox incomingLanguages = Combo();
     private readonly CaptureHistoryView messages = new();
-    private readonly CheckBox autoTranslate = new CompanionCheckBox(T("Автоперевод", "Auto-translate"));
-    private readonly CheckBox draftShortcut = new CompanionCheckBox(T("Открывать черновик из WoW по Ctrl+Alt+T",
-        "Open the draft from WoW with Ctrl+Alt+T"));
+    private readonly CheckBox autoTranslate = new CompanionCheckBox("");
+    private readonly CheckBox draftShortcut = new CompanionCheckBox("");
     private readonly Label translationStatus = Caption("");
-    private readonly Label captureStatus = new CaptureStatusLabel(CaptureIdleHint());
+    private readonly Label captureStatus = new CaptureStatusLabel("");
     private readonly Label captureTestStatus = new() { AutoSize = true, ForeColor = Theme.Online };
     private readonly Label capturePowerStatus = new()
     {
@@ -46,18 +45,18 @@ internal sealed partial class MainWindow : Form
     };
     private readonly Label exportStatus = Caption("");
     private readonly Label overlayStatus = Caption("");
-    private readonly Button translateButton = Action(T("Перевести", "Translate"), true);
-    private readonly Button cancelTranslationButton = Action(T("Отменить", "Cancel"));
-    private readonly Button copyButton = Action(T("Копировать для WoW", "Copy for WoW"));
-    private readonly Button overlayButton = Action(T("Включить оверлей", "Enable overlay"));
-    private readonly Button placeOverlay = Action(T("Разместить", "Position"));
-    private readonly CompanionButton captureToggleButton = new(T("Включить захват", "Turn on capture"), primary: true)
+    private readonly Button translateButton = Action("", true);
+    private readonly Button cancelTranslationButton = Action("");
+    private readonly Button copyButton = Action("");
+    private readonly Button overlayButton = Action("");
+    private readonly Button placeOverlay = Action("");
+    private readonly CompanionButton captureToggleButton = new("", primary: true)
     {
         MinimumSize = new Size(182, 36)
     };
-    private readonly Button useMessageButton = Action(T("В черновик", "Use in draft"));
-    private readonly Button exportHistoryButton = Action(T("Экспорт истории…", "Export history…"));
-    private readonly CheckBox exportTranslations = new CompanionCheckBox(T("С автопереводом", "Include auto-translations"));
+    private readonly Button useMessageButton = Action("");
+    private readonly Button exportHistoryButton = Action("");
+    private readonly CheckBox exportTranslations = new CompanionCheckBox("");
     private readonly Panel translationView;
     private readonly Panel modelView;
     private readonly Panel captureView;
@@ -65,6 +64,7 @@ internal sealed partial class MainWindow : Form
     private CancellationTokenSource? translationRequest;
     private CancellationTokenSource? gameDraftRequest;
     private nint gameDraftWindow;
+    private Func<string>? gameDraftText;
     private string? gameDraftPreview;
     private (RelayDraft Draft, string Translation)? gameDraftResult;
     private CancellationTokenSource? automaticSession;
@@ -109,8 +109,8 @@ internal sealed partial class MainWindow : Form
         Controls.Add(BuildShell());
         ShowView(translationView);
 
-        trayMenu.Items.Add(T("Открыть RuneLingo", "Open RuneLingo"), null, (_, _) => RestoreWindow());
-        trayMenu.Items.Add(T("Выйти", "Exit"), null, (_, _) => Close());
+        AddMenuItem(trayMenu, "Открыть RuneLingo", "Open RuneLingo", (_, _) => RestoreWindow());
+        AddMenuItem(trayMenu, "Выйти", "Exit", (_, _) => Close());
         tray = new NotifyIcon { Icon = mark, Text = "RuneLingo", Visible = true, ContextMenuStrip = trayMenu };
         tray.DoubleClick += (_, _) => RestoreWindow();
         Resize += (_, _) =>
@@ -134,20 +134,25 @@ internal sealed partial class MainWindow : Form
 
     private Panel BuildTranslator()
     {
-        languages.Items.AddRange(Languages.Select(language => Russian ? language.RussianName : language.Name).ToArray());
-        languages.SelectedIndex = 1;
-        sourceText.AccessibleName = T("Черновик", "Draft");
-        resultText.AccessibleName = T("Перевод", "Translation");
-        languages.AccessibleName = T("Язык исходящих", "Outgoing language");
+        BindOptions(languages, ChatLanguageLabels, defaultIndex: 1);
+        BindLanguage(() => sourceText.AccessibleName = T("Черновик", "Draft"));
+        BindLanguage(() => resultText.AccessibleName = T("Перевод", "Translation"));
+        BindLanguage(() => languages.AccessibleName = T("Язык исходящих", "Outgoing language"));
+        BindText(translateButton, "Перевести", "Translate");
+        BindText(cancelTranslationButton, "Отменить", "Cancel");
+        BindText(copyButton, "Копировать для WoW", "Copy for WoW");
         translateButton.Click += async (_, _) => await TranslateAsync();
         cancelTranslationButton.Click += (_, _) => translationRequest?.Cancel();
         sourceText.TextChanged += (_, _) => ClearResult();
         resultText.TextChanged += (_, _) => UpdateControls();
-        languages.SelectedIndexChanged += (_, _) => ClearResult();
+        languages.SelectedIndexChanged += (_, _) =>
+        {
+            if (!updatingLanguage) ClearResult();
+        };
         copyButton.Click += (_, _) => CopyResult();
         draftShortcut.CheckedChanged += (_, _) => UpdateGameTimer();
-        var pasteButton = Action(T("Вставить", "Paste"));
-        pasteButton.AccessibleName = T("Вставить черновик из буфера", "Paste draft from clipboard");
+        var pasteButton = BindText(Action(""), "Вставить", "Paste");
+        BindLanguage(() => pasteButton.AccessibleName = T("Вставить черновик из буфера", "Paste draft from clipboard"));
         pasteButton.Click += (_, _) => PasteDraft();
 
         var editors = new TableLayoutPanel { ColumnCount = 2, Dock = DockStyle.Fill, Margin = Padding.Empty };
@@ -155,11 +160,11 @@ internal sealed partial class MainWindow : Form
         editors.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         editors.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         var draft = Section(
-            (SectionTitle(T("Черновик", "Draft")), null),
+            (BindText(SectionTitle(""), "Черновик", "Draft"), null),
             (EditorSurface(sourceText), 100),
             (Row(pasteButton, translateButton, cancelTranslationButton), null));
         var result = Section(
-            (SectionTitle(T("Перевод", "Translation")), null),
+            (BindText(SectionTitle(""), "Перевод", "Translation"), null),
             (EditorSurface(resultText), 100),
             (Row(copyButton), null));
         draft.Margin = new Padding(0, 0, 7, 0);
@@ -168,18 +173,25 @@ internal sealed partial class MainWindow : Form
         editors.Controls.Add(result, 1, 0);
         var status = StatusLine(translationStatus);
         return Page(
-            (Row(InlineCaption(T("Перевести на", "Translate to")), languages), null),
+            (Row(InlineCaption("Перевести на", "Translate to"), languages), null),
             (editors, 100),
             (status, null));
     }
 
     private Panel BuildCapture()
     {
-        var demo = Action(T("Добавить пример", "Add sample"));
-        incomingLanguages.Items.AddRange(Languages.Select(language => Russian ? language.RussianName : language.Name).ToArray());
-        incomingLanguages.SelectedIndex = Russian ? 0 : 1;
-        incomingLanguages.AccessibleName = T("Язык входящих", "Incoming language");
-        incomingLanguages.SelectedIndexChanged += (_, _) => ResetAutomaticTranslation();
+        var demo = BindText(Action(""), "Добавить пример", "Add sample");
+        BindOptions(incomingLanguages, ChatLanguageLabels, InterfaceLanguage.DefaultToRussianChat ? 0 : 1);
+        BindLanguage(() => incomingLanguages.AccessibleName = T("Язык входящих", "Incoming language"));
+        BindText(autoTranslate, "Автоперевод", "Auto-translate");
+        BindText(useMessageButton, "В черновик", "Use in draft");
+        BindText(exportHistoryButton, "Экспорт истории…", "Export history…");
+        BindText(exportTranslations, "С автопереводом", "Include auto-translations");
+        SetStatus(captureStatus, CaptureIdleHint);
+        incomingLanguages.SelectedIndexChanged += (_, _) =>
+        {
+            if (!updatingLanguage) ResetAutomaticTranslation();
+        };
         captureToggleButton.Click += async (_, _) =>
         {
             if (captureSource is null)
@@ -205,7 +217,7 @@ internal sealed partial class MainWindow : Form
             (captureStatus, null),
             (StatusLine(captureTestStatus), null));
         var historyTitle = TwoColumns();
-        var title = SectionTitle(T("История сеанса", "Session history"));
+        var title = BindText(SectionTitle(""), "История сеанса", "Session history");
         title.Anchor = AnchorStyles.Left;
         historyTitle.Controls.Add(title, 0, 0);
         historyTitle.Controls.Add(demo, 1, 0);
@@ -226,8 +238,8 @@ internal sealed partial class MainWindow : Form
         var original = sourceText.Text;
         if (original.TrimStart().StartsWith('/'))
         {
-            translationStatus.Text = T("Введите текст реплики. Канал выберите в чате WoW.",
-                "Enter the message text. Choose its channel in WoW chat.");
+            SetStatus(translationStatus, () => T("Введите текст реплики. Канал выберите в чате WoW.",
+                "Enter the message text. Choose its channel in WoW chat."));
             return;
         }
 
@@ -235,7 +247,7 @@ internal sealed partial class MainWindow : Form
         using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         translationRequest = request;
         var language = Languages[languages.SelectedIndex].Name;
-        translationStatus.Text = T("Переводим на этом компьютере…", "Translating on this computer…");
+        SetStatus(translationStatus, () => T("Переводим на этом компьютере…", "Translating on this computer…"));
         UpdateControls();
         try
         {
@@ -245,14 +257,14 @@ internal sealed partial class MainWindow : Form
             var display = WowMarkup.ToDisplayText(translated);
             resultText.ReadOnly = !string.Equals(display, translated, StringComparison.Ordinal);
             resultText.Text = display;
-            translationStatus.Text = LengthWarning(translated);
+            SetStatus(translationStatus, () => LengthWarning(translated));
         }
         catch (Exception error) when (IsServiceError(error) || error is ModelMissingException)
         {
             if (closed) return;
-            translationStatus.Text = error is OperationCanceledException && request.IsCancellationRequested
-                ? T("Перевод отменён.", "Translation canceled.")
-                : TranslationError(error);
+            SetStatus(translationStatus, error is OperationCanceledException && request.IsCancellationRequested
+                ? () => T("Перевод отменён.", "Translation canceled.")
+                : TranslationError(error));
         }
         finally
         {
@@ -272,9 +284,9 @@ internal sealed partial class MainWindow : Form
         };
         ResetAutomaticTranslation();
         lastCaptureBatchAt = null;
-        captureTestStatus.Text = "";
-        captureStatus.Text = T("Запускаем Pixel Relay…", "Starting Pixel Relay…");
-        overlayStatus.Text = "";
+        SetStatus(captureTestStatus, null);
+        SetStatus(captureStatus, () => T("Запускаем Pixel Relay…", "Starting Pixel Relay…"));
+        SetStatus(overlayStatus, null);
         captureTimer.Start();
         UpdateGameTools();
         UpdateControls();
@@ -296,7 +308,7 @@ internal sealed partial class MainWindow : Form
             {
                 if (overlayButton.Enabled)
                 {
-                    overlayStatus.Text = T("Окно чата управляется из аддона RuneLingo.", "The RuneLingo addon controls the chat window.");
+                    SetStatus(overlayStatus, () => T("Окно чата управляется из аддона RuneLingo.", "The RuneLingo addon controls the chat window."));
                     UpdateControls();
                 }
                 UpdateGameTools();
@@ -308,23 +320,19 @@ internal sealed partial class MainWindow : Form
                 var receivedAt = DateTime.Now;
                 lastCaptureBatchAt = receivedAt;
                 if (batch.Any(message => message.IsRelayTest))
-                    captureTestStatus.Text = T($"Тест пройден · сигнал от аддона получен в {receivedAt:HH:mm:ss}",
-                        $"Test passed · signal from the addon received at {receivedAt:HH:mm:ss}");
+                    SetStatus(captureTestStatus, () => FormatText($"Тест пройден · сигнал от аддона получен в {receivedAt:HH:mm:ss}",
+                        $"Test passed · signal from the addon received at {receivedAt:HH:mm:ss}"));
                 var firstRow = messages.Append(batch);
                 RefreshOverlay();
                 QueueAutomaticTranslations(batch, firstRow);
                 UpdateControls();
             }
-            var status = RelayStatus(active);
-            if (lastCaptureBatchAt is { } received)
-                status += T(" · Получено в ", " · Last received ") + received.ToString("HH:mm:ss");
-            if (captureStatus.Text != status)
-                captureStatus.Text = status;
+            SetStatus(captureStatus, () => RelayStatus(active));
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or OperationCanceledException)
         {
             if (!closed && captureSource == active)
-                captureStatus.Text = T("Источник пока недоступен. Повторяем подключение.", "Capture source unavailable. Retrying.");
+                SetStatus(captureStatus, () => T("Источник пока недоступен. Повторяем подключение.", "Capture source unavailable. Retrying."));
         }
         finally
         {
@@ -332,7 +340,7 @@ internal sealed partial class MainWindow : Form
         }
     }
 
-    private static string RelayStatus(PixelRelayCapture relay)
+    private string RelayStatus(PixelRelayCapture relay)
     {
         var status = relay.State switch
         {
@@ -347,7 +355,10 @@ internal sealed partial class MainWindow : Form
         var age = relay.TimestampAge is { } duration
             ? $" · {T("Возраст метки", "Timestamp age")} {duration.TotalSeconds:0.0} {T("с", "s")}"
             : "";
-        return $"{status} · {T("Строк", "Rows")} {relay.Received} · {T("Ошибок", "Errors")} {relay.Rejected + relay.Incomplete}{age}";
+        var lastReceived = lastCaptureBatchAt is { } received
+            ? T(" · Получено в ", " · Last received ") + received.ToString("HH:mm:ss")
+            : "";
+        return $"{status} · {T("Строк", "Rows")} {relay.Received} · {T("Ошибок", "Errors")} {relay.Rejected + relay.Incomplete}{age}{lastReceived}";
     }
 
     private static string CaptureIdleHint() => T("Выберите каналы в настройках Pixel Relay в игре.",
@@ -362,8 +373,8 @@ internal sealed partial class MainWindow : Form
         captureSource = null;
         ResetAutomaticTranslation();
         lastCaptureBatchAt = null;
-        captureStatus.Text = CaptureIdleHint();
-        overlayStatus.Text = "";
+        SetStatus(captureStatus, CaptureIdleHint);
+        SetStatus(overlayStatus, null);
         UpdateGameTools();
         UpdateControls();
     }
@@ -388,37 +399,36 @@ internal sealed partial class MainWindow : Form
             if (message.IsRelayTest || message.Text.Length > OllamaTranslator.MaxTextLength ||
                 ollama.CanSkipTranslation(message.Text, language))
                 continue;
-            messages.SetTranslationStatus(firstRow + index, T("Ожидает перевода…", "Waiting for translation…"));
+            messages.SetTranslationStatus(firstRow + index, () => T("Ожидает перевода…", "Waiting for translation…"));
             _ = TranslateCapturedAsync(firstRow + index, message.Text, language, model.Model.Name, session.Token);
         }
     }
 
     private async Task TranslateCapturedAsync(int row, string text, string language, string model, CancellationToken token)
     {
-        string? result;
-        var isStatus = true;
+        string? result = null;
+        Func<string>? status = null;
         try
         {
             var translated = await translationQueue.TranslateAsync(text, language, model, priority: false, token);
             result = string.Equals(translated.Trim(), text.Trim(), StringComparison.Ordinal) ? null : translated;
-            isStatus = false;
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
-            result = T("Автоперевод отменён.", "Auto-translation canceled.");
+            status = () => T("Автоперевод отменён.", "Auto-translation canceled.");
         }
         catch (TranslationDiscardedException)
         {
-            result = T("Пропущено. Очередь заполнена.", "Skipped. Queue full.");
+            status = () => T("Пропущено. Очередь заполнена.", "Skipped. Queue full.");
         }
         catch (Exception error) when (IsServiceError(error) || error is ModelMissingException)
         {
-            result = TranslationError(error);
+            status = TranslationError(error);
         }
         if (closed)
             return;
-        if (isStatus && result is not null)
-            messages.SetTranslationStatus(row, result);
+        if (status is not null)
+            messages.SetTranslationStatus(row, status);
         else
         {
             messages.SetTranslation(row, result);
@@ -432,7 +442,7 @@ internal sealed partial class MainWindow : Form
         if (exporting || messages.CapturedCount == 0)
             return;
         exporting = true;
-        exportStatus.Text = "";
+        SetStatus(exportStatus, null);
         UpdateControls();
         try
         {
@@ -449,12 +459,12 @@ internal sealed partial class MainWindow : Form
                 return;
             await CaptureHistoryExport.WriteAsync(picker.FileName, messages.Snapshot(exportTranslations.Checked), lifetime.Token);
             if (!closed)
-                exportStatus.Text = T("История сохранена.", "History saved.");
+                SetStatus(exportStatus, () => T("История сохранена.", "History saved."));
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or OperationCanceledException)
         {
             if (!closed)
-                exportStatus.Text = T("Не удалось сохранить историю.", "Could not save history.");
+                SetStatus(exportStatus, () => T("Не удалось сохранить историю.", "Could not save history."));
         }
         finally
         {
@@ -470,7 +480,7 @@ internal sealed partial class MainWindow : Form
         ShowView(translationView);
         if (message.Text.Length > OllamaTranslator.MaxTextLength)
         {
-            translationStatus.Text = T("Сообщение слишком длинное для перевода.", "The message is too long to translate.");
+            SetStatus(translationStatus, () => T("Сообщение слишком длинное для перевода.", "The message is too long to translate."));
             return;
         }
         sourceText.Text = message.Text;
@@ -494,30 +504,29 @@ internal sealed partial class MainWindow : Form
     private void CopyResult()
     {
         var text = resultText.ReadOnly ? currentTranslation : resultText.Text;
-        translationStatus.Text = CopyForWow(text);
+        SetStatus(translationStatus, CopyForWow(text));
     }
 
-    private static string CopyForWow(string text, bool inGame = false)
+    private static Func<string> CopyForWow(string text, bool inGame = false)
     {
         if (string.IsNullOrWhiteSpace(text))
-            return "";
+            return () => "";
         if (WowMarkup.ToDisplayText(text).TrimStart().StartsWith('/') || text.TrimStart().StartsWith('/'))
-            return T("Перевод начинается с команды чата. Проверьте текст.",
+            return () => T("Перевод начинается с команды чата. Проверьте текст.",
                 "The translation starts with a chat command. Review the text.");
         if (text.AsSpan().IndexOfAny('\r', '\n', '\0') >= 0)
-            return T("Для вставки в чат оставьте одну строку.", "Use one line for pasting into WoW chat.");
+            return () => T("Для вставки в чат оставьте одну строку.", "Use one line for pasting into WoW chat.");
         try
         {
             Clipboard.SetText(text);
-            var warning = LengthWarning(text);
-            if (warning.Length > 0)
-                return T("Скопировано. ", "Copied. ") + warning;
-            return inGame ? T("Скопировано · Ctrl+V", "Copied · Ctrl+V")
-                : T("Скопировано. В WoW вставьте Ctrl+V и нажмите Enter.", "Copied. In WoW, paste with Ctrl+V and press Enter.");
+            if (Encoding.UTF8.GetByteCount(text) > SuggestedChatBytes)
+                return () => T("Скопировано. ", "Copied. ") + LengthWarning(text);
+            return inGame ? () => T("Скопировано · Ctrl+V", "Copied · Ctrl+V")
+                : () => T("Скопировано. В WoW вставьте Ctrl+V и нажмите Enter.", "Copied. In WoW, paste with Ctrl+V and press Enter.");
         }
         catch (ExternalException)
         {
-            return T("Буфер обмена занят. Повторите попытку.", "The clipboard is busy. Try again.");
+            return () => T("Буфер обмена занят. Повторите попытку.", "The clipboard is busy. Try again.");
         }
     }
 
@@ -531,7 +540,7 @@ internal sealed partial class MainWindow : Form
         return HandleGameDraftCommandAsync(draft, window, text => CopyForWow(text, inGame: true));
     }
 
-    private async Task HandleGameDraftCommandAsync(RelayDraft draft, nint window, Func<string, string> copy)
+    private async Task HandleGameDraftCommandAsync(RelayDraft draft, nint window, Func<string, Func<string>> copy)
     {
         if (draft.Clear)
         {
@@ -547,14 +556,18 @@ internal sealed partial class MainWindow : Form
         {
             if (gameDraftWindow == window && gameDraftResult is { } result &&
                 result.Draft.Text == draft.Text && result.Draft.Language == draft.Language)
-                ShowGameDraft(copy(result.Translation) + "\n" + WowMarkup.ToDisplayText(result.Translation));
+            {
+                var copied = copy(result.Translation);
+                var display = WowMarkup.ToDisplayText(result.Translation);
+                ShowGameDraft(() => copied() + "\n" + display);
+            }
             else if (gameDraftWindow == window && gameDraftRequest is not null)
-                ShowGameDraft(T("Дождитесь перевода.", "Wait for the translation."));
+                ShowGameDraft(() => T("Дождитесь перевода.", "Wait for the translation."));
             else
             {
                 gameDraftWindow = window;
                 gameDraftResult = null;
-                ShowGameDraft(T("Сначала переведите этот черновик на выбранный язык.",
+                ShowGameDraft(() => T("Сначала переведите этот черновик на выбранный язык.",
                     "Translate this draft into the selected language first."));
             }
             return;
@@ -564,20 +577,21 @@ internal sealed partial class MainWindow : Form
         gameDraftWindow = window;
         if (!modelsReady || models.SelectedItem is not ModelOption model)
         {
-            ShowGameDraft(T("Выберите локальную модель в Companion.", "Choose a local model in Companion."));
+            ShowGameDraft(() => T("Выберите локальную модель в Companion.", "Choose a local model in Companion."));
             return;
         }
 
         using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         gameDraftRequest = request;
-        ShowGameDraft(T("Переводим черновик…", "Translating draft…"));
+        ShowGameDraft(() => T("Переводим черновик…", "Translating draft…"));
         try
         {
             var translation = await translationQueue.TranslateAsync(draft.Text, draft.Language, model.Model.Name, true, request.Token, draftVoice);
             if (gameDraftRequest != request || request.IsCancellationRequested || closed)
                 return;
             gameDraftResult = (draft, translation);
-            ShowGameDraft(T("Перевод черновика", "Draft translation") + "\n" + WowMarkup.ToDisplayText(translation));
+            var display = WowMarkup.ToDisplayText(translation);
+            ShowGameDraft(() => T("Перевод черновика", "Draft translation") + "\n" + display);
         }
         catch (Exception error) when (IsServiceError(error) || error is ModelMissingException)
         {
@@ -591,9 +605,10 @@ internal sealed partial class MainWindow : Form
         }
     }
 
-    private void ShowGameDraft(string preview)
+    private void ShowGameDraft(Func<string> preview)
     {
-        gameDraftPreview = preview;
+        gameDraftText = preview;
+        gameDraftPreview = preview();
         UpdateGameTools();
     }
 
@@ -604,6 +619,7 @@ internal sealed partial class MainWindow : Form
         request?.Cancel();
         gameDraftResult = null;
         gameDraftWindow = 0;
+        gameDraftText = null;
         gameDraftPreview = null;
     }
 
@@ -622,7 +638,7 @@ internal sealed partial class MainWindow : Form
         }
         catch (ExternalException)
         {
-            translationStatus.Text = T("Буфер обмена занят. Повторите попытку.", "The clipboard is busy. Try again.");
+            SetStatus(translationStatus, () => T("Буфер обмена занят. Повторите попытку.", "The clipboard is busy. Try again."));
         }
     }
 
@@ -631,16 +647,16 @@ internal sealed partial class MainWindow : Form
         currentTranslation = "";
         resultText.ReadOnly = true;
         resultText.Clear();
-        translationStatus.Text = sourceText.TextLength > OllamaTranslator.MaxTextLength
-            ? T("Черновик слишком длинный. Разделите его на несколько сообщений.", "Draft is too long. Split it into several messages.")
-            : "";
+        SetStatus(translationStatus, sourceText.TextLength > OllamaTranslator.MaxTextLength
+            ? () => T("Черновик слишком длинный. Разделите его на несколько сообщений.", "Draft is too long. Split it into several messages.")
+            : null);
         UpdateControls();
     }
 
     private static string LengthWarning(string text)
     {
         var bytes = Encoding.UTF8.GetByteCount(text);
-        return bytes <= SuggestedChatBytes ? "" : T($"{bytes} байт. WoW может обрезать текст при вставке.",
+        return bytes <= SuggestedChatBytes ? "" : FormatText($"{bytes} байт. WoW может обрезать текст при вставке.",
             $"{bytes} bytes. WoW may truncate the text when pasted.");
     }
 
@@ -651,12 +667,12 @@ internal sealed partial class MainWindow : Form
         {
             overlay?.Dispose();
             overlay = null;
-            overlayStatus.Text = "";
+            SetStatus(overlayStatus, null);
         }
         else
         {
             EnsureOverlay();
-            overlayStatus.Text = T("Переключитесь в WoW, чтобы увидеть оверлей.", "Switch to WoW to see the overlay.");
+            SetStatus(overlayStatus, () => T("Переключитесь в WoW, чтобы увидеть оверлей.", "Switch to WoW to see the overlay."));
         }
         UpdateGameTimer();
         UpdateControls();
@@ -730,7 +746,8 @@ internal sealed partial class MainWindow : Form
         var preview = new ChatOverlayView("") { BackColor = Theme.Panel };
         preview.SetMessages([
             new ChatOverlayLine(T("[Группа] RuneLingo: Готовы к рейду?", "[Party] RuneLingo: Ready for the raid?"),
-                T("Ready for the raid?", "Готовы к рейду?"), MessageColor: Color.FromArgb(170, 170, 255))
+                InterfaceLanguage.ActiveTag == "en" ? "Готовы к рейду?" : "Ready for the raid?",
+                MessageColor: Color.FromArgb(170, 170, 255))
         ]);
         fonts.SelectedIndexChanged += (_, _) => preview.SetChatFont(preview.LogicalToDeviceUnits(17), false, SelectedFamily());
         fonts.SelectedIndex = overlayFontFamily is { Length: > 0 } ? Math.Max(0, fonts.FindStringExact(overlayFontFamily)) : 0;
@@ -746,10 +763,10 @@ internal sealed partial class MainWindow : Form
             return;
 
         overlayFontFamily = SelectedFamily();
-        overlayStatus.Text = LocalSettings.TrySave(OverlayFontSettingsFile, overlayFontFamily)
-            ? T("Шрифт игрового чата сохранён.", "In-game chat font saved.")
-            : T("Шрифт применён до выхода из Companion. Не удалось сохранить настройку.",
-                "Font applied for this session. Could not save the setting.");
+        SetStatus(overlayStatus, LocalSettings.TrySave(OverlayFontSettingsFile, overlayFontFamily)
+            ? () => T("Шрифт игрового чата сохранён.", "In-game chat font saved.")
+            : () => T("Шрифт применён до выхода из Companion. Не удалось сохранить настройку.",
+                "Font applied for this session. Could not save the setting."));
         UpdateGameTools();
 
         string? SelectedFamily() => fonts.SelectedIndex > 0 ? (string?)fonts.SelectedItem : null;
@@ -759,8 +776,8 @@ internal sealed partial class MainWindow : Form
     {
         if (!gameWindow.TryGetRecentArea(out var area))
         {
-            overlayStatus.Text = T("Включите оверлей и переключитесь в WoW, затем вернитесь для размещения.",
-                "Enable the overlay and switch to WoW, then return to position it.");
+            SetStatus(overlayStatus, () => T("Включите оверлей и переключитесь в WoW, затем вернитесь для размещения.",
+                "Enable the overlay and switch to WoW, then return to position it."));
             return;
         }
 
@@ -789,10 +806,10 @@ internal sealed partial class MainWindow : Form
         overlayPlacement = OverlayPlacement.FromBounds(area, preview.Bounds);
         if (!manualOverlayEnabled)
             ToggleOverlay();
-        overlayStatus.Text = overlayPlacement.TrySave()
-            ? T("Положение сохранено. Вернитесь в WoW.", "Position saved. Switch back to WoW.")
-            : T("Положение применено на этот сеанс. Не удалось сохранить его.",
-                "Position applied for this session. Could not save it.");
+        SetStatus(overlayStatus, overlayPlacement.TrySave()
+            ? () => T("Положение сохранено. Вернитесь в WoW.", "Position saved. Switch back to WoW.")
+            : () => T("Положение применено на этот сеанс. Не удалось сохранить его.",
+                "Position applied for this session. Could not save it."));
     }
 
     private void UpdateGameTimer()
@@ -853,7 +870,7 @@ internal sealed partial class MainWindow : Form
         draftHotkeyRegistered = RegisterHotKey(Handle, DraftHotkeyId, controlAltNoRepeat, (uint)Keys.T);
         draftHotkeyFailed = !draftHotkeyRegistered;
         if (draftHotkeyFailed)
-            translationStatus.Text = T("Ctrl+Alt+T занято другим приложением.", "Another application is using Ctrl+Alt+T.");
+            SetStatus(translationStatus, () => T("Ctrl+Alt+T занято другим приложением.", "Another application is using Ctrl+Alt+T."));
     }
 
     private void ReleaseDraftHotkey()
@@ -979,19 +996,20 @@ internal sealed partial class MainWindow : Form
     private static bool IsServiceError(Exception error) =>
         error is HttpRequestException or JsonException or InvalidDataException or IOException or OperationCanceledException;
 
-    private static string TranslationError(Exception error) => error switch
+    private static Func<string> TranslationError(Exception error) => error switch
     {
-        OperationCanceledException => T("Модель не успела ответить.", "The model took too long to respond."),
-        ModelMissingException => T("Модель недоступна. Обновите список моделей.", "Model unavailable. Refresh the model list."),
-        HttpRequestException => T("Ошибка связи с Ollama. Проверьте, что она запущена и модель доступна.",
+        OperationCanceledException => () => T("Модель не успела ответить.", "The model took too long to respond."),
+        ModelMissingException => () => T("Модель недоступна. Обновите список моделей.", "Model unavailable. Refresh the model list."),
+        HttpRequestException => () => T("Ошибка связи с Ollama. Проверьте, что она запущена и модель доступна.",
             "Ollama request failed. Check that Ollama is running and the model is available."),
-        GameMarkupException => T("Не удалось сохранить игровую разметку в переводе.", "Could not preserve game formatting in the translation."),
-        JsonException or InvalidDataException => T("Модель вернула некорректный или неполный перевод.",
+        GameMarkupException => () => T("Не удалось сохранить игровую разметку в переводе.", "Could not preserve game formatting in the translation."),
+        JsonException or InvalidDataException => () => T("Модель вернула некорректный или неполный перевод.",
             "The model returned an invalid or incomplete translation."),
-        _ => T("Перевод недоступен.", "Translation unavailable.")
+        _ => () => T("Перевод недоступен.", "Translation unavailable.")
     };
 
-    private static string T(string ru, string en) => Russian ? ru : en;
+    private static string T(string ru, string en) => InterfaceLanguage.Text(ru, en);
+    private static string FormatText(FormattableString ru, FormattableString en) => InterfaceLanguage.Format(ru, en);
 
     [DllImport("user32.dll", ExactSpelling = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

@@ -151,12 +151,12 @@ internal sealed partial class MainWindow
                 {
                     var catalog = Catalog.FirstOrDefault(entry => OllamaModelName.Matches(entry.Name, model.Name));
                     var name = catalog?.Title ?? model.Name;
-                    return new SetupModel(model.Name, T($"{name} · установлена", $"{name} · installed"));
+                    return new SetupModel(model.Name, FormatText($"{name} · установлена", $"{name} · installed"));
                 }).ToList();
                 choices.AddRange(Catalog.Where(entry => !IsInstalledModel(entry.Name)).Select(entry =>
                 {
                     var label = entry.Name == recommended ? T(" · рекомендуем", " · recommended") : "";
-                    return new SetupModel(entry.Name, T($"{entry.Title} · ~{entry.Disk:N2} ГБ{label}",
+                    return new SetupModel(entry.Name, FormatText($"{entry.Title} · ~{entry.Disk:N2} ГБ{label}",
                         $"{entry.Title} · ~{entry.Disk:N2} GB{label}"));
                 }));
                 picker.Items.Clear();
@@ -189,7 +189,7 @@ internal sealed partial class MainWindow
             var package = await ReleasePackage.LatestAsync(client, "ollama/ollama", "OllamaSetup.exe", token)
                 ?? throw new InvalidDataException("Official Ollama package unavailable.");
             if (MessageBox.Show(dialog,
-                T($"Скачать официальный установщик Ollama (~{package.SizeText} МБ)?",
+                FormatText($"Скачать официальный установщик Ollama (~{package.SizeText} МБ)?",
                     $"Download the official Ollama installer (~{package.SizeText} MB)?"),
                 "Ollama", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
             {
@@ -199,7 +199,7 @@ internal sealed partial class MainWindow
             var progress = new Progress<int>(percent =>
             {
                 if (!dialog.IsDisposed && active is not null && !token.IsCancellationRequested)
-                    status.Text = T($"Загрузка Ollama · {percent}%", $"Downloading Ollama · {percent}%");
+                    status.Text = FormatText($"Загрузка Ollama · {percent}%", $"Downloading Ollama · {percent}%");
             });
             var executable = await package.DownloadAsync(client, "OllamaSetup.exe", progress, token);
             token.ThrowIfCancellationRequested();
@@ -232,7 +232,7 @@ internal sealed partial class MainWindow
             {
                 var catalog = Catalog.Single(entry => entry.Name == choice.Name);
                 if (MessageBox.Show(dialog,
-                    T($"Скачать {catalog.Title} (~{catalog.Disk:N2} ГБ)?", $"Download {catalog.Title} (~{catalog.Disk:N2} GB)?"),
+                    FormatText($"Скачать {catalog.Title} (~{catalog.Disk:N2} ГБ)?", $"Download {catalog.Title} (~{catalog.Disk:N2} GB)?"),
                     "RuneLingo", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                 {
                     status.Text = T("Загрузка модели отменена.", "Model download canceled.");
@@ -242,7 +242,7 @@ internal sealed partial class MainWindow
                 {
                     if (dialog.IsDisposed || active is null || token.IsCancellationRequested) return;
                     status.Text = update.Total > 0
-                        ? T($"Загрузка файла модели · {(double)update.Completed / update.Total:P0}",
+                        ? FormatText($"Загрузка файла модели · {(double)update.Completed / update.Total:P0}",
                             $"Downloading model file · {(double)update.Completed / update.Total:P0}")
                         : T("Загрузка и проверка модели…", "Downloading and verifying the model…");
                 });
@@ -253,11 +253,13 @@ internal sealed partial class MainWindow
             if (fetched) await CheckEngineAsync(token);
             var name = installed.FirstOrDefault(item => OllamaModelName.Matches(item.Name, choice.Name))?.Name
                 ?? throw new InvalidOperationException("Downloaded model is unavailable.");
-            var sample = T("Hi! Are you ready to enter the dungeon?", "Привет! Ты готов зайти в подземелье?");
+            var sample = InterfaceLanguage.DefaultToRussianChat
+                ? "Hi! Are you ready to enter the dungeon?" : "Привет! Ты готов зайти в подземелье?";
             status.Text = T("Выполняем пробный перевод на этом компьютере…", "Running a local test translation…");
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
             timeout.CancelAfter(TimeSpan.FromMinutes(3));
-            var translation = await translationQueue.TranslateAsync(sample, T("Russian", "English"), name, priority: true, timeout.Token);
+            var translation = await translationQueue.TranslateAsync(sample, InterfaceLanguage.DefaultToRussianChat ? "Russian" : "English",
+                name, priority: true, timeout.Token);
             result.Text = sample + Environment.NewLine + WowMarkup.ToDisplayText(translation);
             testedModel = name;
             status.Text = T("Пробный перевод готов.", "Test translation complete.");
@@ -272,11 +274,11 @@ internal sealed partial class MainWindow
             if (drive.IsReady)
             {
                 var free = drive.AvailableFreeSpace / (1024d * 1024 * 1024);
-                return T($"Модели · {path} · свободно {free:N1} ГБ", $"Models · {path} · {free:N1} GB free");
+                return FormatText($"Модели · {path} · свободно {free:N1} ГБ", $"Models · {path} · {free:N1} GB free");
             }
         }
         catch (Exception error) when (error is IOException or ArgumentException or UnauthorizedAccessException) { }
-        return T($"Папка моделей · {path}", $"Model folder · {path}");
+        return FormatText($"Папка моделей · {path}", $"Model folder · {path}");
     }
 
     private sealed record SetupModel(string Name, string Label)

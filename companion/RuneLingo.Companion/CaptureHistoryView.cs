@@ -46,7 +46,7 @@ internal sealed class CaptureHistoryView : DataGridView
         {
             AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill,
             SortMode = DataGridViewColumnSortMode.NotSortable,
-            HeaderText = "Chat"
+            HeaderText = InterfaceLanguage.Text("Чат", "Chat")
         });
         CellValueNeeded += (_, e) =>
         {
@@ -77,19 +77,32 @@ internal sealed class CaptureHistoryView : DataGridView
         return start;
     }
 
-    public void SetTranslation(int row, string? text) => UpdateTranslation(row, text, isStatus: false);
+    public void SetTranslation(int row, string? text) => UpdateTranslation(row, text, null);
 
-    public void SetTranslationStatus(int row, string text) => UpdateTranslation(row, text, isStatus: true);
+    public void SetTranslationStatus(int row, Func<string> text) => UpdateTranslation(row, text(), text);
 
-    private void UpdateTranslation(int row, string? text, bool isStatus)
+    private void UpdateTranslation(int row, string? text, Func<string>? status)
     {
-        entries[row].SetTranslation(text, isStatus);
+        entries[row].Status = status;
+        entries[row].SetTranslation(text, isStatus: status is not null);
         rowHeights.Remove(row);
         if (IsHandleCreated)
         {
             UpdateRowHeightInfo(row, false);
             InvalidateRow(row);
         }
+    }
+
+    public void RefreshInterfaceLanguage()
+    {
+        Columns[0].HeaderText = InterfaceLanguage.Text("Чат", "Chat");
+        foreach (var entry in entries)
+        {
+            if (entry.Status is { } status)
+                entry.SetTranslation(status(), isStatus: true);
+        }
+        RefreshRowHeights();
+        Invalidate();
     }
 
     public (ChatMessage Message, string? Translation)[] Snapshot(bool includeTranslations) => entries
@@ -224,6 +237,7 @@ internal sealed class CaptureHistoryView : DataGridView
         private string? overlayTranslation;
         public ChatMessage Message { get; }
         public string? Translation { get; private set; }
+        public Func<string>? Status { get; set; }
         public bool Example { get; }
         public WowChatDisplay Display { get; private set; }
         public ChatAuthorStyle? AuthorStyle { get; }

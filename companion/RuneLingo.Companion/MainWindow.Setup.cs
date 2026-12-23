@@ -10,9 +10,9 @@ internal sealed partial class MainWindow
     private const string DraftVoiceFile = "draft-voice.json";
     private TranslationVoice draftVoice = LocalSettings.Load<TranslationVoice>(DraftVoiceFile);
     private readonly Label updateStatus = Caption("");
-    private readonly Button checkUpdates = Action(T("Проверить обновления", "Check for updates"));
-    private readonly Button installUpdate = Action(T("Установить обновление…", "Install update…"), true);
-    private readonly Button cancelUpdate = Action(T("Отменить", "Cancel"));
+    private readonly Button checkUpdates = Action("");
+    private readonly Button installUpdate = Action("", true);
+    private readonly Button cancelUpdate = Action("");
     private CancellationTokenSource? updateRequest;
     private ReleasePackage? availableUpdate;
     private bool checkingUpdates;
@@ -20,16 +20,16 @@ internal sealed partial class MainWindow
     private Panel BuildSettings()
     {
         var voice = Combo();
-        voice.Items.AddRange([
+        if (!Enum.IsDefined(draftVoice))
+            draftVoice = TranslationVoice.Neutral;
+        BindOptions(voice, () => [
             T("Нейтрально по возможности", "Neutral where possible"),
             T("Мужской род", "Masculine"),
             T("Женский род", "Feminine")
-        ]);
-        if (!Enum.IsDefined(draftVoice))
-            draftVoice = TranslationVoice.Neutral;
-        voice.SelectedIndex = (int)draftVoice;
+        ], (int)draftVoice);
         voice.SelectedIndexChanged += (_, _) =>
         {
+            if (updatingLanguage) return;
             var selected = (TranslationVoice)voice.SelectedIndex;
             if (selected == draftVoice)
                 return;
@@ -44,7 +44,10 @@ internal sealed partial class MainWindow
             ClearResult();
             ResetGameDraft();
         };
-        var setup = Action(T("Открыть мастер", "Open setup wizard"));
+        var setup = BindText(Action(""), "Открыть мастер", "Open setup wizard");
+        BindText(checkUpdates, "Проверить обновления", "Check for updates");
+        BindText(installUpdate, "Установить обновление…", "Install update…");
+        BindText(cancelUpdate, "Отменить", "Cancel");
         setup.Click += async (_, _) => await ShowSetupAsync();
         checkUpdates.Click += async (_, _) => await CheckUpdatesAsync(interactive: true);
         installUpdate.Click += async (_, _) => await InstallUpdateAsync();
@@ -53,13 +56,39 @@ internal sealed partial class MainWindow
         var version = typeof(MainWindow).Assembly.GetName().Version!.ToString(3);
         checkUpdates.Enabled = ReleasePackage.IsRepository(Installation.ReleaseRepository);
         if (!checkUpdates.Enabled)
-            updateStatus.Text = T("Для этой сборки источник обновлений не задан.", "This build has no update source.");
+            SetStatus(updateStatus, () => T("Для этой сборки источник обновлений не задан.", "This build has no update source."));
         return Page(
-            (Section((SectionTitle(T("Первый запуск", "First run")), null), (Row(setup), null)), null),
-            (Section((LabeledField(T("Род в исходящих черновиках", "Speaker gender in outgoing drafts"), voice), null)), null),
+            (BuildInterfaceLanguageSetting(), null),
+            (Section((BindText(SectionTitle(""), "Первый запуск", "First run"), null), (Row(setup), null)), null),
+            (Section((LocalizedField("Род в исходящих черновиках", "Speaker gender in outgoing drafts", voice), null)), null),
             (Section((SectionTitle($"Companion {version}"), null),
                 (Row(checkUpdates, installUpdate, cancelUpdate), null), (StatusLine(updateStatus), null)), null),
             (new Panel(), 100));
+    }
+
+    private Control BuildInterfaceLanguageSetting()
+    {
+        var picker = Combo();
+        BindLanguage(() => picker.AccessibleName = T("Язык интерфейса", "Interface language"));
+        picker.Items.AddRange(InterfaceLanguage.All.ToArray());
+        var saved = InterfaceLanguage.All.First(language => language.Tag == InterfaceLanguage.ActiveTag);
+        picker.SelectedItem = saved;
+
+        var status = Caption("");
+        picker.SelectedIndexChanged += (_, _) =>
+        {
+            if (picker.SelectedItem is not InterfaceLanguage selected || selected == saved) return;
+            if (!selected.TryApply())
+            {
+                picker.SelectedItem = saved;
+                SetStatus(status, () => T("Не удалось сохранить язык интерфейса.", "Could not save the interface language."));
+                return;
+            }
+            saved = selected;
+            SetStatus(status, null);
+            RefreshInterfaceLanguage();
+        };
+        return Section((LocalizedField("Язык интерфейса", "Interface language", picker), null), (StatusLine(status), null));
     }
 
     private async Task CheckUpdatesAsync(bool interactive)
@@ -68,7 +97,7 @@ internal sealed partial class MainWindow
         if (!ReleasePackage.IsRepository(repository) || checkingUpdates || updateRequest is not null) return;
         checkingUpdates = true;
         checkUpdates.Enabled = false;
-        if (interactive) updateStatus.Text = T("Проверяем GitHub Releases…", "Checking GitHub Releases…");
+        if (interactive) SetStatus(updateStatus, () => T("Проверяем GitHub Releases…", "Checking GitHub Releases…"));
         try
         {
             using var client = ReleasePackage.CreateClient();
@@ -79,21 +108,21 @@ internal sealed partial class MainWindow
             installUpdate.Visible = availableUpdate is not null;
             if (availableUpdate is { } update)
             {
-                updateStatus.Text = T($"Доступна версия {update.Tag} · {update.SizeText} МБ", $"Version {update.Tag} is available · {update.SizeText} MB");
+                SetStatus(updateStatus, () => FormatText($"Доступна версия {update.Tag} · {update.SizeText} МБ", $"Version {update.Tag} is available · {update.SizeText} MB"));
                 if (!interactive && Installation.IsInstalled)
                     tray.ShowBalloonTip(5000, "RuneLingo",
                         T("Доступно обновление Companion. Откройте раздел «Настройки».",
                             "A Companion update is available. Open Settings."), ToolTipIcon.Info);
             }
             else
-                updateStatus.Text = candidate is null
-                    ? T("Опубликованный установщик пока не найден.", "No published installer was found.")
-                    : T("Установлена актуальная версия.", "You have the current version.");
+                SetStatus(updateStatus, candidate is null
+                    ? () => T("Опубликованный установщик пока не найден.", "No published installer was found.")
+                    : () => T("Установлена актуальная версия.", "You have the current version."));
         }
         catch (Exception error) when (IsServiceError(error))
         {
             if (!closed)
-                updateStatus.Text = T("Не удалось проверить обновления. Попробуйте позже.", "Could not check for updates. Try again later.");
+                SetStatus(updateStatus, () => T("Не удалось проверить обновления. Попробуйте позже.", "Could not check for updates. Try again later."));
         }
         finally
         {
@@ -115,20 +144,20 @@ internal sealed partial class MainWindow
         updateRequest = request;
         checkUpdates.Enabled = installUpdate.Enabled = false;
         cancelUpdate.Visible = true;
-        updateStatus.Text = T("Загружаем обновление…", "Downloading update…");
+        SetStatus(updateStatus, () => T("Загружаем обновление…", "Downloading update…"));
         try
         {
             using var client = ReleasePackage.CreateClient();
             var progress = new Progress<int>(percent =>
             {
                 if (!closed && updateRequest == request && !request.IsCancellationRequested)
-                    updateStatus.Text = T($"Загрузка обновления · {percent}%", $"Downloading update · {percent}%");
+                    SetStatus(updateStatus, () => FormatText($"Загрузка обновления · {percent}%", $"Downloading update · {percent}%"));
             });
             var setup = await update.DownloadAsync(client, "RuneLingoSetup.exe", progress, request.Token);
             if (closed || request.IsCancellationRequested) return;
             var info = new ProcessStartInfo(setup) { UseShellExecute = true };
             info.ArgumentList.Add("/COMPANIONUPDATE=1");
-            info.ArgumentList.Add(Russian ? "/LANG=ru" : "/LANG=en");
+            info.ArgumentList.Add(InterfaceLanguage.DefaultToRussianChat ? "/LANG=ru" : "/LANG=en");
             using var process = Process.Start(info);
             if (process is null) throw new InvalidOperationException("Setup did not start.");
             Close();
@@ -136,10 +165,10 @@ internal sealed partial class MainWindow
         catch (Exception error) when (InstallError(error))
         {
             if (!closed)
-                updateStatus.Text = request.IsCancellationRequested
-                    ? T("Загрузка отменена.", "Download canceled.")
-                    : T("Обновление не установлено. Повторите загрузку или откройте GitHub Releases.",
-                        "Update could not be installed. Retry or open GitHub Releases.");
+                SetStatus(updateStatus, request.IsCancellationRequested
+                    ? () => T("Загрузка отменена.", "Download canceled.")
+                    : () => T("Обновление не установлено. Повторите загрузку или откройте GitHub Releases.",
+                        "Update could not be installed. Retry or open GitHub Releases."));
         }
         finally
         {
