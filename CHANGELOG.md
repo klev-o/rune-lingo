@@ -1,5 +1,9 @@
 # Changelog
 
+## Companion 0.15.3
+
+- On exit, Companion asks Ollama to unload the models used for translation during the session. Minimizing to the tray leaves normal idle unloading in effect.
+
 ## Companion 0.15.2
 
 - Shows progress during manual and startup update checks.

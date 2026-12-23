@@ -11,8 +11,19 @@ internal static class Program
         ApplicationConfiguration.Initialize();
         ApplyColorMode();
         using var client = OllamaTranslator.CreateLocalClient();
-        using var window = new MainWindow(new OllamaTranslator(client), args.Contains("--tray"));
+        var ollama = new OllamaTranslator(client);
+        using var window = new MainWindow(ollama, args.Contains("--tray"));
         Application.Run(window);
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+        try
+        {
+            ollama.UnloadUsedModelsAsync(timeout.Token).GetAwaiter().GetResult();
+        }
+        catch (Exception error) when (error is HttpRequestException or OperationCanceledException)
+        {
+            System.Diagnostics.Trace.TraceWarning("Could not unload Ollama models on exit: {0}", error.Message);
+        }
     }
 
     internal static void ApplyColorMode()

@@ -25,6 +25,10 @@ public sealed record ModelDownload(string Status, long Completed, long Total);
 
 public sealed class OllamaTranslator(HttpClient client) : ITranslator
 {
+    private readonly object modelGate = new();
+    private readonly HashSet<string> usedModels = new(StringComparer.OrdinalIgnoreCase);
+    private bool shuttingDown;
+
     public const string RecommendedModel = "qwen3:4b-instruct";
     public const int MaxTextLength = 1500;
 
@@ -132,6 +136,38 @@ public sealed class OllamaTranslator(HttpClient client) : ITranslator
         using var response = await client.GetAsync(new Uri(Root, "/api/ps"), timeout.Token);
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadFromJsonAsync<RunningModelList>(JsonOptions, timeout.Token))?.Models ?? [];
+    }
+
+    public Task UnloadUsedModelsAsync(CancellationToken cancellationToken)
+    {
+        string[] models;
+        lock (modelGate)
+        {
+            shuttingDown = true;
+            models = [.. usedModels];
+        }
+
+        return Task.WhenAll(models.Select(UnloadAsync));
+
+        async Task UnloadAsync(string model)
+        {
+            using var response = await client.PostAsJsonAsync(new Uri(Root, "/api/generate"),
+                new { model, prompt = "", keep_alive = 0 }, cancellationToken).ConfigureAwait(false);
+            if (response.StatusCode != HttpStatusCode.NotFound)
+                response.EnsureSuccessStatusCode();
+        }
+    }
+
+    private Task<HttpResponseMessage> RequestTranslationAsync<T>(string endpoint, string model, T body, CancellationToken token)
+    {
+        lock (modelGate)
+        {
+            token.ThrowIfCancellationRequested();
+            if (shuttingDown)
+                throw new OperationCanceledException("Ollama translation is shutting down.");
+            usedModels.Add(OllamaModelName.Canonical(model));
+            return client.PostAsJsonAsync(new Uri(Root, endpoint), body, token);
+        }
     }
 
     public Task<string> TranslateAsync(string text, string language, string model, CancellationToken cancellationToken) =>
@@ -437,7 +473,7 @@ public sealed class OllamaTranslator(HttpClient client) : ITranslator
             }
         };
 
-        var content = await ChatAsync(body, token);
+        var content = await ChatAsync(model, body, token);
 
         var result = JsonSerializer.Deserialize<Translation>(content, JsonOptions)
             ?? throw new InvalidDataException("Ollama returned no translation result.");
@@ -509,7 +545,7 @@ public sealed class OllamaTranslator(HttpClient client) : ITranslator
             model, prompt, raw = true, stream = false, think = false,
             options = new { temperature = 0, num_ctx = 4096, num_predict = 1024, stop }
         };
-        using var response = await client.PostAsJsonAsync(new Uri(Root, "/api/generate"), body, token);
+        using var response = await RequestTranslationAsync("/api/generate", model, body, token);
         EnsureModelResponse(response);
         var result = await response.Content.ReadFromJsonAsync<GenerateResponse>(JsonOptions, token);
         return CompletedText(result?.Text, result?.Done == true, result?.DoneReason);
@@ -526,7 +562,7 @@ public sealed class OllamaTranslator(HttpClient client) : ITranslator
         var prompt = task + $" Preserve player names and numbers. Leave wording already in {language} unchanged. " +
             $"Produce only the {language} translation, without any additional explanations.\n{terminology}\n{CompleteTranslation}\n" +
             $"{ChatRules}\n{ReferenceBlock(reference)}\n\n\n{EscapeTemplateControls(source)}";
-        return await ChatAsync(new
+        return await ChatAsync(model, new
         {
             model, stream = false, think = false, options = TranslationOptions,
             messages = new[] { new { role = "user", content = prompt } }
@@ -545,9 +581,9 @@ public sealed class OllamaTranslator(HttpClient client) : ITranslator
         catch (CultureNotFoundException) { return null; }
     }
 
-    private async Task<string> ChatAsync<T>(T body, CancellationToken token)
+    private async Task<string> ChatAsync<T>(string model, T body, CancellationToken token)
     {
-        using var response = await client.PostAsJsonAsync(new Uri(Root, "/api/chat"), body, token);
+        using var response = await RequestTranslationAsync("/api/chat", model, body, token);
         EnsureModelResponse(response);
         var result = await response.Content.ReadFromJsonAsync<ChatResponse>(JsonOptions, token);
         return CompletedText(result?.Message?.Content, result?.Done == true, result?.DoneReason);

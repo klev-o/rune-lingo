@@ -59,6 +59,7 @@ var tests = new (string Name, Func<Task> Run)[]
     ("Automatic source language and preserving chat in the target language", TestLanguageSelectionAsync),
     ("WoW named item colors and visible link labels", TestWowMarkupAsync),
     ("Ollama model listing, cloud exclusion and pull progress", TestModelsAsync),
+    ("Ollama shutdown unloads models used for translation", TestModelUnloadAsync),
     ("Translation prompts for Hy-MT3 and TranslateGemma", TestSpecializedModelsAsync),
     ("Ollama cancellation, missing model and remote model alias", TestErrorsAsync),
     ("Release source, download integrity and interrupted update safety", TestReleaseDownloadsAsync)
@@ -883,6 +884,40 @@ static async Task TestModelsAsync()
     Require(OllamaModelName.Matches("registry.ollama.ai/library/qwen3:latest", "qwen3"), "Match the default namespace and tag");
     Require(OllamaModelName.Matches(OllamaModelName.HyMtSmall, OllamaModelName.HyMtSmall.ToLowerInvariant()), "Match installed HF case");
     Require(!OllamaModelName.Matches("qwen3:0.6b", "qwen3:4b-instruct"), "Keep different versions separate");
+}
+
+static async Task TestModelUnloadAsync()
+{
+    var unloaded = new System.Collections.Concurrent.ConcurrentBag<string>();
+    using var http = new HttpClient(new TestHttp(async (request, token) =>
+    {
+        switch (request.RequestUri?.AbsolutePath)
+        {
+            case "/api/show":
+                return Response(new { });
+            case "/api/chat":
+                return Response(new { done = true, message = new { content = "{\"translation\":\"We need a healer\"}" } });
+            case "/api/generate":
+                var body = await request.Content!.ReadFromJsonAsync<JsonElement>(cancellationToken: token);
+                Require(body.GetProperty("prompt").GetString() == "" &&
+                    body.GetProperty("keep_alive").GetInt32() == 0, "Request immediate unload without generating text");
+                unloaded.Add(body.GetProperty("model").GetString()!);
+                return Response(new { done = true, done_reason = "unload" });
+            default:
+                throw new InvalidOperationException("Unexpected Ollama endpoint.");
+        }
+    }));
+
+    await new OllamaTranslator(http).UnloadUsedModelsAsync(default);
+    Require(unloaded.IsEmpty, "A session without translations sends no unload requests");
+
+    var ollama = new OllamaTranslator(http);
+    const string source = "Нам срочно нужен опытный лекарь.";
+    await ollama.TranslateAsync(source, "English", "qwen3:4b-instruct", default);
+    await ollama.TranslateAsync(source, "English", "qwen3:0.6b", default);
+    await ollama.UnloadUsedModelsAsync(default);
+    Require(unloaded.Order().SequenceEqual(["qwen3:0.6b", "qwen3:4b-instruct"]),
+        "Unload both models used in the session");
 }
 
 static async Task TestSpecializedModelsAsync()
