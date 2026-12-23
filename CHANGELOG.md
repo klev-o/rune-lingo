@@ -1,5 +1,11 @@
 # Changelog
 
+## Companion 0.15.2
+
+- Shows progress during manual and startup update checks.
+- Adds a GitHub Releases button for opening the latest release in a browser.
+- Offers installation after a successful check finds a newer Companion version with a verifiable installer.
+
 ## Companion 0.15.1
 
 - Improves dungeon chat translation for loot rolls, weekly quests, full clears, portal requests, and directions.

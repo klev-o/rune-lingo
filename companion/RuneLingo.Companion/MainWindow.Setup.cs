@@ -45,7 +45,7 @@ internal sealed partial class MainWindow
             ResetGameDraft();
         };
         var setup = BindText(Action(""), "Открыть мастер", "Open setup wizard");
-        BindText(checkUpdates, "Проверить обновления", "Check for updates");
+        BindLanguage(RefreshUpdateCheckButton);
         BindText(installUpdate, "Установить обновление…", "Install update…");
         BindText(cancelUpdate, "Отменить", "Cancel");
         setup.Click += async (_, _) => await ShowSetupAsync();
@@ -54,15 +54,19 @@ internal sealed partial class MainWindow
         cancelUpdate.Click += (_, _) => updateRequest?.Cancel();
         installUpdate.Visible = cancelUpdate.Visible = false;
         var version = typeof(MainWindow).Assembly.GetName().Version!.ToString(3);
-        checkUpdates.Enabled = ReleasePackage.IsRepository(Installation.ReleaseRepository);
-        if (!checkUpdates.Enabled)
+        var repository = Installation.ReleaseRepository;
+        var releases = Action("GitHub Releases");
+        checkUpdates.Enabled = releases.Visible = ReleasePackage.IsRepository(repository);
+        if (checkUpdates.Enabled)
+            releases.Click += (_, _) => OpenReleasePage(repository!);
+        else
             SetStatus(updateStatus, () => T("Для этой сборки источник обновлений не задан.", "This build has no update source."));
         return Page(
             (BuildInterfaceLanguageSetting(), null),
             (Section((BindText(SectionTitle(""), "Первый запуск", "First run"), null), (Row(setup), null)), null),
             (Section((LocalizedField("Род в исходящих черновиках", "Speaker gender in outgoing drafts", voice), null)), null),
             (Section((SectionTitle($"Companion {version}"), null),
-                (Row(checkUpdates, installUpdate, cancelUpdate), null), (StatusLine(updateStatus), null)), null),
+                (Row(checkUpdates, installUpdate, cancelUpdate, releases), null), (StatusLine(updateStatus), null)), null),
             (new Panel(), 100));
     }
 
@@ -97,14 +101,23 @@ internal sealed partial class MainWindow
         if (!ReleasePackage.IsRepository(repository) || checkingUpdates || updateRequest is not null) return;
         checkingUpdates = true;
         checkUpdates.Enabled = false;
-        if (interactive) SetStatus(updateStatus, () => T("Проверяем GitHub Releases…", "Checking GitHub Releases…"));
+        availableUpdate = null;
+        installUpdate.Visible = false;
+        RefreshUpdateCheckButton();
+        SetStatus(updateStatus, null);
         try
         {
             using var client = ReleasePackage.CreateClient();
             var candidate = await ReleasePackage.LatestAsync(client, repository!, "RuneLingoSetup.exe", lifetime.Token);
             if (closed) return;
-            availableUpdate = candidate is not null && Version.TryParse(candidate.Tag.TrimStart('v'), out var version) &&
-                version > new Version(typeof(MainWindow).Assembly.GetName().Version!.ToString(3)) ? candidate : null;
+            if (candidate is not null)
+            {
+                if (!Version.TryParse(candidate.Tag.TrimStart('v'), out var version))
+                    throw new InvalidDataException("Invalid Companion release version.");
+                var installedVersion = new Version(typeof(MainWindow).Assembly.GetName().Version!.ToString(3));
+                if (version > installedVersion)
+                    availableUpdate = candidate;
+            }
             installUpdate.Visible = availableUpdate is not null;
             if (availableUpdate is { } update)
             {
@@ -127,7 +140,28 @@ internal sealed partial class MainWindow
         finally
         {
             checkingUpdates = false;
-            if (!closed) checkUpdates.Enabled = true;
+            if (!closed)
+            {
+                RefreshUpdateCheckButton();
+                checkUpdates.Enabled = true;
+            }
+        }
+    }
+
+    private void RefreshUpdateCheckButton() => checkUpdates.Text = checkingUpdates
+        ? T("Проверяем GitHub Releases…", "Checking GitHub Releases…")
+        : T("Проверить обновления", "Check for updates");
+
+    private void OpenReleasePage(string repository)
+    {
+        var url = $"https://github.com/{repository}/releases/latest";
+        try
+        {
+            using var process = Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch (Exception error) when (error is Win32Exception or InvalidOperationException)
+        {
+            MessageBox.Show(this, url, "GitHub Releases", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
     }
 
@@ -142,7 +176,7 @@ internal sealed partial class MainWindow
 
         using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         updateRequest = request;
-        checkUpdates.Enabled = installUpdate.Enabled = false;
+        checkUpdates.Enabled = installUpdate.Visible = false;
         cancelUpdate.Visible = true;
         SetStatus(updateStatus, () => T("Загружаем обновление…", "Downloading update…"));
         try
@@ -175,7 +209,7 @@ internal sealed partial class MainWindow
             updateRequest = null;
             if (!closed)
             {
-                checkUpdates.Enabled = installUpdate.Enabled = true;
+                checkUpdates.Enabled = installUpdate.Visible = true;
                 cancelUpdate.Visible = false;
             }
         }
