@@ -896,7 +896,7 @@ static async Task TestModelUnloadAsync()
             case "/api/show":
                 return Response(new { });
             case "/api/chat":
-                return Response(new { done = true, message = new { content = "{\"translation\":\"We need a healer\"}" } });
+                return Response(new { done = true, message = new { content = "{\"alreadyInTargetLanguage\":false,\"translation\":\"We need a healer\"}" } });
             case "/api/generate":
                 var body = await request.Content!.ReadFromJsonAsync<JsonElement>(cancellationToken: token);
                 Require(body.GetProperty("prompt").GetString() == "" &&
